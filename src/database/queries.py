@@ -153,7 +153,14 @@ def actualizar_tabla_excel(df, sheet_name, rerun=True):
             records = df_db.to_dict(orient="records")
             st.write(f"🛠️ Procesados {len(records)} registros para la hoja {sheet_name}")
             
-            pk_field = model._meta.pk.name
+            # Algunos modelos (Region, Rol, Sucursal) usan 'id' autoincremental como PK,
+            # pero su identificador de negocio único es id_region / id_rol / id_sucursal.
+            unique_lookup_fields = {
+                "T_Regiones": "id_region",
+                "T_Rol": "id_rol",
+                "T_Sucursales": "id_sucursal",
+            }
+            pk_field = unique_lookup_fields.get(sheet_name, model._meta.pk.name)
             for rec in records:
                 pk_val = rec.get(pk_field)
                 if pk_val is not None and str(pk_val).strip() != "":
@@ -163,10 +170,10 @@ def actualizar_tabla_excel(df, sheet_name, rerun=True):
                     defaults_dict.pop('id', None) # Quitar id implícito si existe para evitar conflictos
                     
                     # Convertir pk_val al tipo adecuado si es numérico
-                    if pk_field in ['id_categoria', 'id_region', 'id_sucursal']:
+                    if pk_field in ['id_categoria', 'id_region', 'id_sucursal', 'id_rol']:
                         try:
                             pk_val = int(pk_val)
-                        except:
+                        except (TypeError, ValueError):
                             pass
                             
                     model.objects.update_or_create(**{pk_field: pk_val}, defaults=defaults_dict)
