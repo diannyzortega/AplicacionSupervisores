@@ -42,11 +42,8 @@ def show_categorias():
     # Mostrar notificaciones locales si existen
     # (Se manejarán localmente al final de cada pestaña)
 
-    # Pestañas adaptativas: Administrador solo ve la pestaña de Edición/Visor, Coordinador ambas
-    if rol == "administrador":
-        pestanas = st.tabs(["🔍 Visor y Edición de Categorías"])
-    else:
-        pestanas = st.tabs(["🆕 Crear Categoría Foco", "🔍 Visor y Edición de Categorías"])
+    # Ambas pestañas disponibles para Administrador y Coordinador
+    pestanas = st.tabs(["🆕 Crear Categoría Foco", "🔍 Visor y Edición de Categorías"])
 
     # Función interna para reutilizar el renderizado del Visor y Edición
     def render_visor_edicion(index_pestana_guardar):
@@ -174,99 +171,103 @@ def show_categorias():
             st.session_state["mensaje_cat_exito"] = None
 
     # ==========================================
-    # RENDERIZADO DE LAS PESTAÑAS SEGÚN ROL
+    # RENDERIZADO DE LAS PESTAÑAS (ADMIN Y COORDINADOR)
     # ==========================================
-    if rol == "administrador":
-        with pestanas[0]:
-            render_visor_edicion(index_pestana_guardar=0)
-    else:
-        # Coordinador tiene las dos pestañas
-        with pestanas[0]:
-            st.subheader("Cargar Nueva Categoría")
-            siguiente_id_cat = int(tb_categorias["ID_Categoria"].max() + 1) if not tb_categorias.empty else 1
-            
-            with st.form("Form_Crear_Cat", clear_on_submit=True):
-                nom_categoria = st.text_input("Nombre de la Categoría:", placeholder="Ej. Cocidos Rebanables, Salsas, etc.").strip()
-                col_f_mes, col_f_medida = st.columns(2)
-                with col_f_mes:
-                    mes_categoria = st.selectbox("Mes de la Categoría Foco:", ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"])
-                with col_f_medida:
-                    tipo_medida = st.selectbox("Tipo de Medida:", ["caja", "kilo", "unidad"], index=2)
+    with pestanas[0]:
+        st.subheader("Cargar Nueva Categoría")
+        siguiente_id_cat = int(tb_categorias["ID_Categoria"].max() + 1) if not tb_categorias.empty else 1
+        
+        with st.form("Form_Crear_Cat", clear_on_submit=True):
+            nom_categoria = st.text_input("Nombre de la Categoría:", placeholder="Ej. Cocidos Rebanables, Salsas, etc.").strip()
+            col_f_mes, col_f_medida = st.columns(2)
+            with col_f_mes:
+                mes_categoria = st.selectbox("Mes de la Categoría Foco:", ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"])
+            with col_f_medida:
+                tipo_medida = st.selectbox("Tipo de Medida:", ["caja", "kilo", "unidad"], index=2)
+            if rol == "administrador":
+                opciones_reg_crear = ["Todas"] + tb_regiones["Nombre_Region"].tolist() if not tb_regiones.empty else ["Todas"]
+                reg_crear_sel = st.selectbox("Región Asignada:", opciones_reg_crear, key="cat_reg_crear_admin")
+                if reg_crear_sel == "Todas" or tb_regiones.empty:
+                    id_region_sel = 0
+                else:
+                    match_reg_crear = tb_regiones[tb_regiones["Nombre_Region"] == reg_crear_sel]
+                    id_region_sel = int(match_reg_crear.iloc[0]["ID_Region"]) if not match_reg_crear.empty else 0
+            else:
                 st.text_input("Región Asignada (Automática):", value=region_usuario if region_usuario else "Sin Región", disabled=True)
                 id_region_sel = id_region_usuario
+            
+            st.markdown("##### 🎯 Configuración de Objetivos")
+            st.markdown("**1. Objetivo de Activación** *(Flexible)*")
+            col_act1, col_act2 = st.columns(2)
+            with col_act1:
+                obj_act = st.text_input("Valor Activación:", placeholder="Ej. 85 o 10", key="cat_act_val_c")
+            with col_act2:
+                tipo_obj_act = st.selectbox("Unidad Activación:", ["Porcentaje", "Cantidad"], index=0, key="cat_act_tipo_c")
                 
-                st.markdown("##### 🎯 Configuración de Objetivos")
-                st.markdown("**1. Objetivo de Activación** *(Flexible)*")
-                col_act1, col_act2 = st.columns(2)
-                with col_act1:
-                    obj_act = st.text_input("Valor Activación:", placeholder="Ej. 85 o 10", key="cat_act_val_c")
-                with col_act2:
-                    tipo_obj_act = st.selectbox("Unidad Activación:", ["Porcentaje", "Cantidad"], index=0, key="cat_act_tipo_c")
-                    
-                st.write("---")
-                
-                col_vol, col_prof = st.columns(2)
-                with col_vol:
-                    st.markdown("**2. Objetivo de Volumen**")
-                    obj_vol = st.number_input("Meta Volumen (%):", min_value=0.0, max_value=100.0, value=0.0, step=5.0, help="Dejar en 0 si no aplica objetivo de volumen")
-                with col_prof:
-                    st.markdown("**3. Profundidad de Línea**")
-                    obj_prof = st.number_input("Meta Profundidad (Unidades):", min_value=0, value=0, step=1, help="Dejar en 0 si no aplica profundidad de línea")
+            st.write("---")
+            
+            col_vol, col_prof = st.columns(2)
+            with col_vol:
+                st.markdown("**2. Objetivo de Volumen**")
+                obj_vol = st.number_input("Meta Volumen (%):", min_value=0.0, max_value=100.0, value=0.0, step=5.0, help="Dejar en 0 si no aplica objetivo de volumen")
+            with col_prof:
+                st.markdown("**3. Profundidad de Línea**")
+                obj_prof = st.number_input("Meta Profundidad (Unidades):", min_value=0, value=0, step=1, help="Dejar en 0 si no aplica profundidad de línea")
 
-                if st.form_submit_button("💾 Guardar Categoría"):
-                    if nom_categoria == "":
-                        st.error("❌ El nombre de la categoría no puede estar vacío.")
-                    elif obj_act.strip() == "":
-                        st.error("❌ Debe asignar un valor al objetivo de Activación.")
-                    else:
-                        # Validar si ya existe la categoría para esta misma región
-                        existe = False
-                        if not tb_categorias.empty:
-                            if "Mes" in tb_categorias.columns:
-                                duplicados = tb_categorias[
-                                    (tb_categorias["Nombre_Categoria"].str.lower() == nom_categoria.lower()) & 
-                                    (tb_categorias["ID_Region"] == id_region_sel) &
-                                    (tb_categorias["Mes"].astype(str).str.lower() == mes_categoria.lower())
-                                ]
-                            else:
-                                duplicados = tb_categorias[
-                                    (tb_categorias["Nombre_Categoria"].str.lower() == nom_categoria.lower()) & 
-                                    (tb_categorias["ID_Region"] == id_region_sel)
-                                ]
-                            if not duplicados.empty:
-                                existe = True
-                        
-                        if existe:
-                            st.error(f"❌ Esta categoría ya se encuentra registrada para la región y mes seleccionados.")
+            if st.form_submit_button("💾 Guardar Categoría"):
+                if nom_categoria == "":
+                    st.error("❌ El nombre de la categoría no puede estar vacío.")
+                elif obj_act.strip() == "":
+                    st.error("❌ Debe asignar un valor al objetivo de Activación.")
+                else:
+                    # Validar si ya existe la categoría para esta misma región
+                    existe = False
+                    if not tb_categorias.empty:
+                        if "Mes" in tb_categorias.columns:
+                            duplicados = tb_categorias[
+                                (tb_categorias["Nombre_Categoria"].str.lower() == nom_categoria.lower()) & 
+                                (tb_categorias["ID_Region"] == id_region_sel) &
+                                (tb_categorias["Mes"].astype(str).str.lower() == mes_categoria.lower())
+                            ]
                         else:
-                            valor_act_limpio = obj_act.replace("%", "").strip()
-                            
-                            nueva_cat = pd.DataFrame([{
-                                "ID_Categoria": siguiente_id_cat, 
-                                "Nombre_Categoria": nom_categoria,
-                                "ID_Region": id_region_sel,
-                                "Obj_Activacion": valor_act_limpio,
-                                "Tipo_Obj_Activacion": tipo_obj_act,
-                                "Obj_Volumen": float(obj_vol),
-                                "Obj_Profundidad": int(obj_prof),
-                                "Mes": mes_categoria,
-                                "Tipo Medida": tipo_medida
-                            }])
-                            
-                            df_actualizado_cat = pd.concat([tb_categorias, nueva_cat], ignore_index=True)
-                            df_actualizado_cat["ID_Region"] = df_actualizado_cat["ID_Region"].fillna(0).astype(int)
-                            
-                            # Guardar estados y sincronizar
-                            msg = f"🏷️ Categoría '{nom_categoria}' creada con éxito."
-                            st.session_state["mensaje_cat_exito"] = msg
-                            st.session_state["pestaña_cat_activa"] = 0
-                            st.toast(msg, icon="🏷️")
-                            st.cache_data.clear()
-                            actualizar_tabla_excel(df_actualizado_cat, "T_Categorias")
-                            
-            if mensaje_local and pestaña_activa_local == 0:
-                st.success(mensaje_local)
-                st.session_state["mensaje_cat_exito"] = None
-                            
-        with pestanas[1]:
-            render_visor_edicion(index_pestana_guardar=1)
+                            duplicados = tb_categorias[
+                                (tb_categorias["Nombre_Categoria"].str.lower() == nom_categoria.lower()) & 
+                                (tb_categorias["ID_Region"] == id_region_sel)
+                            ]
+                        if not duplicados.empty:
+                            existe = True
+                    
+                    if existe:
+                        st.error(f"❌ Esta categoría ya se encuentra registrada para la región y mes seleccionados.")
+                    else:
+                        valor_act_limpio = obj_act.replace("%", "").strip()
+                        
+                        nueva_cat = pd.DataFrame([{
+                            "ID_Categoria": siguiente_id_cat, 
+                            "Nombre_Categoria": nom_categoria,
+                            "ID_Region": id_region_sel,
+                            "Obj_Activacion": valor_act_limpio,
+                            "Tipo_Obj_Activacion": tipo_obj_act,
+                            "Obj_Volumen": float(obj_vol),
+                            "Obj_Profundidad": int(obj_prof),
+                            "Mes": mes_categoria,
+                            "Tipo Medida": tipo_medida
+                        }])
+                        
+                        df_actualizado_cat = pd.concat([tb_categorias, nueva_cat], ignore_index=True)
+                        df_actualizado_cat["ID_Region"] = df_actualizado_cat["ID_Region"].fillna(0).astype(int)
+                        
+                        # Guardar estados y sincronizar
+                        msg = f"🏷️ Categoría '{nom_categoria}' creada con éxito."
+                        st.session_state["mensaje_cat_exito"] = msg
+                        st.session_state["pestaña_cat_activa"] = 0
+                        st.toast(msg, icon="🏷️")
+                        st.cache_data.clear()
+                        actualizar_tabla_excel(df_actualizado_cat, "T_Categorias")
+                        
+        if mensaje_local and pestaña_activa_local == 0:
+            st.success(mensaje_local)
+            st.session_state["mensaje_cat_exito"] = None
+                        
+    with pestanas[1]:
+        render_visor_edicion(index_pestana_guardar=1)
