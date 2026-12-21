@@ -28,13 +28,16 @@ def show_seguimiento():
     if rol_actual in ["admin", "1", "coordinador", "2"]:
         # Obtener lista de supervisores
         if rol_actual in ["coordinador", "2"]:
-            # Obtener región del usuario actual
+            # Obtener región del usuario actual (0 = Todas las regiones)
             try:
                 user_prof = UserProfile.objects.get(id_usuario=id_usuario_actual)
                 id_region_usuario = user_prof.id_region
             except Exception:
                 id_region_usuario = 0
-            sups = UserProfile.objects.filter(id_rol=3, id_region=id_region_usuario)
+            if id_region_usuario == 0:
+                sups = UserProfile.objects.filter(id_rol=3)
+            else:
+                sups = UserProfile.objects.filter(id_rol=3, id_region=id_region_usuario)
         else:
             sups = UserProfile.objects.filter(id_rol=3) # 3 es supervisor
             

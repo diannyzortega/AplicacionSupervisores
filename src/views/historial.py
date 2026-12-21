@@ -24,9 +24,13 @@ def show_historial():
         sups_qs = UserProfile.objects.filter(id_rol=3)
         asesores_qs = Asesor.objects.all()
     elif rol_actual in ["coordinador", "2"]:
-        sups_qs = UserProfile.objects.filter(id_rol=3, id_region=id_region_usuario)
-        ids_sups = sups_qs.values_list('id_usuario', flat=True)
-        asesores_qs = Asesor.objects.filter(id_usuario__in=ids_sups)
+        if id_region_usuario == 0:
+            sups_qs = UserProfile.objects.filter(id_rol=3)
+            asesores_qs = Asesor.objects.all()
+        else:
+            sups_qs = UserProfile.objects.filter(id_rol=3, id_region=id_region_usuario)
+            ids_sups = sups_qs.values_list('id_usuario', flat=True)
+            asesores_qs = Asesor.objects.filter(id_usuario__in=ids_sups)
     else:  # Supervisor
         sups_qs = UserProfile.objects.none()
         asesores_qs = Asesor.objects.filter(id_usuario=id_usuario_actual)

@@ -60,8 +60,8 @@ def show_categorias():
         mes_defecto = meses_es[hoy.month]
         mes_seleccionado = st.selectbox("Filtrar por Mes:", meses_filtro, index=meses_filtro.index(mes_defecto), key=f"filtro_mes_cats_{index_pestana_guardar}")
 
-        # Filtrar categorías visibles según el rol del coordinador
-        if rol == "coordinador":
+        # Filtrar categorías visibles según el rol del coordinador (id_region_usuario == 0 ve todas)
+        if rol == "coordinador" and id_region_usuario != 0:
             df_filtrado = tb_categorias[tb_categorias["ID_Region"].isin([id_region_usuario, 0])].copy()
         else:
             df_filtrado = tb_categorias.copy()
@@ -98,7 +98,7 @@ def show_categorias():
             config_columnas = {
                 "ID_Categoria": st.column_config.NumberColumn("ID", disabled=True),
                 "Nombre_Categoria": st.column_config.TextColumn("Nombre Categoría", required=True),
-                "Nombre_Region": st.column_config.SelectboxColumn("Región Asignada", options=opciones_reg_select, required=True, disabled=(rol == "coordinador")),
+                "Nombre_Region": st.column_config.SelectboxColumn("Región Asignada", options=opciones_reg_select, required=True, disabled=(rol == "coordinador" and id_region_usuario != 0)),
                 "Mes": st.column_config.SelectboxColumn("Mes", options=["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"], required=True),
                 "Tipo Medida": st.column_config.SelectboxColumn("Tipo Medida", options=["caja", "kilo", "unidad"], required=True),
                 "Obj_Activacion": st.column_config.NumberColumn("Meta Activación", required=True),
@@ -138,8 +138,8 @@ def show_categorias():
                         match_r = tb_regiones[tb_regiones["Nombre_Region"] == reg_nombre]
                         id_reg = int(match_r.iloc[0]["ID_Region"]) if not match_r.empty else 0
                     
-                    # Si el usuario es coordinador, forzamos que no altere la región original
-                    if rol == "coordinador":
+                    # Si el usuario es coordinador con una región específica, forzamos que no altere la región original
+                    if rol == "coordinador" and id_region_usuario != 0:
                         # Mantener el ID_Region que tenía originalmente
                         orig_cat = tb_categorias[tb_categorias["ID_Categoria"] == id_cat]
                         if not orig_cat.empty:
@@ -184,7 +184,7 @@ def show_categorias():
                 mes_categoria = st.selectbox("Mes de la Categoría Foco:", ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"])
             with col_f_medida:
                 tipo_medida = st.selectbox("Tipo de Medida:", ["caja", "kilo", "unidad"], index=2)
-            if rol == "administrador":
+            if rol == "administrador" or (rol == "coordinador" and id_region_usuario == 0):
                 opciones_reg_crear = ["Todas"] + tb_regiones["Nombre_Region"].tolist() if not tb_regiones.empty else ["Todas"]
                 reg_crear_sel = st.selectbox("Región Asignada:", opciones_reg_crear, key="cat_reg_crear_admin")
                 if reg_crear_sel == "Todas" or tb_regiones.empty:

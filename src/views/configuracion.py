@@ -81,12 +81,20 @@ def show_configuracion():
             username = st.text_input("Usuario:")
             password = st.text_input("Contraseña:", type="password")
             tipo_p = st.selectbox("Cargo:", ["Coordinador Regional", "Supervisor de Sucursal"])
-            reg_asig = st.selectbox("Región Asignada:", tb_regiones["Nombre_Region"].tolist() if not tb_regiones.empty else [])
+            reg_asig = st.selectbox("Región Asignada:", ["Todas"] + tb_regiones["Nombre_Region"].tolist() if not tb_regiones.empty else ["Todas"])
             suc_asig = st.selectbox("Sucursal Asignada (Solo Supervisores):", tb_sucursales_completa["Nombre_Sucursal"].tolist() if not tb_sucursales_completa.empty else [])
             
             if st.form_submit_button("Registrar Usuario"):
-                id_r_sel = tb_regiones[tb_regiones["Nombre_Region"] == reg_asig].iloc[0]["ID_Region"]
-                id_s_sel = tb_sucursales_completa[tb_sucursales_completa["Nombre_Sucursal"] == suc_asig].iloc[0]["ID_Sucursal"] if tipo_p == "Supervisor de Sucursal" else 0
+                if tipo_p == "Supervisor de Sucursal":
+                    suc_match = tb_sucursales_completa[tb_sucursales_completa["Nombre_Sucursal"] == suc_asig]
+                    id_s_sel = int(suc_match.iloc[0]["ID_Sucursal"]) if not suc_match.empty else 0
+                    if reg_asig == "Todas":
+                        id_r_sel = int(suc_match.iloc[0]["ID_Region"]) if not suc_match.empty else 0
+                    else:
+                        id_r_sel = int(tb_regiones[tb_regiones["Nombre_Region"] == reg_asig].iloc[0]["ID_Region"])
+                else:
+                    id_s_sel = 0
+                    id_r_sel = 0 if reg_asig == "Todas" else int(tb_regiones[tb_regiones["Nombre_Region"] == reg_asig].iloc[0]["ID_Region"])
                 id_rol_sel = 3 if tipo_p == "Supervisor de Sucursal" else 2
                 nuevo_id = int(tb_usuarios["ID_Usuario"].max() + 1) if not tb_usuarios.empty else 1
                 nuevo_u = pd.DataFrame([{"ID_Usuario": nuevo_id, "Nombre": nombre_real, "User": username, "Clave": password, "ID_Rol": id_rol_sel, "ID_Region": id_r_sel, "ID_Sucursal": id_s_sel}])
@@ -194,43 +202,59 @@ def show_configuracion():
         with sub_tabs[1]:
             df_user_merge = tb_usuarios.merge(tb_rol, on="ID_Rol", how="left").merge(tb_regiones, on="ID_Region", how="left").merge(tb_sucursales, on="ID_Sucursal", how="left")
             df_user_visual = df_user_merge[["ID_Usuario", "Nombre", "User", "Clave", "Nombre_Rol", "Nombre_Region", "Nombre_Sucursal"]].copy()
-            opciones_sucursales = ["Todas"] + tb_sucursales["Nombre_Sucursal"].tolist()
+            df_user_visual["Nombre_Region"] = df_user_visual["Nombre_Region"].fillna("Todas")
+            df_user_visual["Nombre_Sucursal"] = df_user_visual["Nombre_Sucursal"].fillna("Todas")
+            opciones_regiones = ["Todas"] + tb_regiones["Nombre_Region"].tolist() if not tb_regiones.empty else ["Todas"]
+            opciones_sucursales = ["Todas"] + tb_sucursales["Nombre_Sucursal"].tolist() if not tb_sucursales.empty else ["Todas"]
 
             edicion_user_visual = st.data_editor(
                 df_user_visual, use_container_width=True, hide_index=True, key="editor_user",
                 column_config={
                     "Nombre_Rol": st.column_config.SelectboxColumn("Rol / Cargo", options=tb_rol["Nombre_Rol"].tolist(), required=True),
-                    "Nombre_Region": st.column_config.TextColumn("Región Asignada", disabled=True),
+                    "Nombre_Region": st.column_config.SelectboxColumn("Región Asignada", options=opciones_regiones, required=True),
                     "Nombre_Sucursal": st.column_config.SelectboxColumn("Sucursal Asignada", options=opciones_sucursales, required=True)
                 }
             )
             if st.button("💾 Guardar Cambios en Usuarios"):
-                df_edicion_prep = edicion_user_visual.copy()
-                df_edicion_prep["Nombre_Region"] = df_edicion_prep["Nombre_Region"].replace("Todas", "")
-                df_edicion_prep["Nombre_Sucursal"] = df_edicion_prep["Nombre_Sucursal"].replace("Todas", "")
-                
-                df_guardar_u = df_edicion_prep.merge(tb_rol, on="Nombre_Rol", how="left").merge(tb_regiones, on="Nombre_Region", how="left").merge(tb_sucursales, on="Nombre_Sucursal", how="left")
-                id_region_col = "ID_Region_y" if "ID_Region_y" in df_guardar_u.columns else "ID_Region"
-                id_sucursal_col = "ID_Sucursal_y" if "ID_Sucursal_y" in df_guardar_u.columns else "ID_Sucursal"
-                
-                df_guardar_u[id_region_col] = df_guardar_u[id_region_col].fillna(0).astype(int)
-                df_guardar_u[id_sucursal_col] = df_guardar_u[id_sucursal_col].fillna(0).astype(int)
-                
-                df_final_usuarios = df_guardar_u[["ID_Usuario", "Nombre", "User", "Clave", "ID_Rol", id_region_col, id_sucursal_col]].rename(
-                    columns={id_region_col: "ID_Region", id_sucursal_col: "ID_Sucursal"}
-                )
-                
-                for index, fila in df_final_usuarios.iterrows():
-                    usuario_original = tb_usuarios[tb_usuarios["ID_Usuario"] == fila["ID_Usuario"]]
-                    if not usuario_original.empty:
-                        rol_original = int(usuario_original["ID_Rol"].values[0])
-                        if rol_original in [1, 2]:
-                            df_final_usuarios.at[index, "ID_Region"] = int(usuario_original["ID_Region"].values[0])
-                            df_final_usuarios.at[index, "ID_Sucursal"] = int(usuario_original["ID_Sucursal"].values[0])
-                
+                mapa_roles = dict(zip(tb_rol["Nombre_Rol"], tb_rol["ID_Rol"])) if not tb_rol.empty else {}
+                mapa_regiones = dict(zip(tb_regiones["Nombre_Region"], tb_regiones["ID_Region"])) if not tb_regiones.empty else {}
+                mapa_sucursales = dict(zip(tb_sucursales["Nombre_Sucursal"], tb_sucursales["ID_Sucursal"])) if not tb_sucursales.empty else {}
+                mapa_suc_region = dict(zip(tb_sucursales["ID_Sucursal"], tb_sucursales["ID_Region"])) if not tb_sucursales.empty else {}
+
+                filas_guardar = []
+                for _, fila in edicion_user_visual.iterrows():
+                    id_rol_nuevo = int(mapa_roles.get(fila["Nombre_Rol"], 3))
+                    nom_reg = str(fila.get("Nombre_Region", "Todas")).strip()
+                    nom_suc = str(fila.get("Nombre_Sucursal", "Todas")).strip()
+
+                    if id_rol_nuevo == 1:
+                        id_reg_nuevo = 0
+                        id_suc_nuevo = 0
+                    elif id_rol_nuevo == 2:
+                        id_reg_nuevo = 0 if nom_reg in ["Todas", "", "nan", "None"] else int(mapa_regiones.get(nom_reg, 0))
+                        id_suc_nuevo = 0
+                    else:
+                        id_suc_nuevo = 0 if nom_suc in ["Todas", "", "nan", "None"] else int(mapa_sucursales.get(nom_suc, 0))
+                        if nom_reg not in ["Todas", "", "nan", "None"]:
+                            id_reg_nuevo = int(mapa_regiones.get(nom_reg, 0))
+                        else:
+                            id_reg_nuevo = int(mapa_suc_region.get(id_suc_nuevo, 0))
+
+                    filas_guardar.append({
+                        "ID_Usuario": int(fila["ID_Usuario"]),
+                        "Nombre": fila["Nombre"],
+                        "User": fila["User"],
+                        "Clave": fila["Clave"],
+                        "ID_Rol": id_rol_nuevo,
+                        "ID_Region": id_reg_nuevo,
+                        "ID_Sucursal": id_suc_nuevo,
+                    })
+
+                df_final_usuarios = pd.DataFrame(filas_guardar)
                 st.session_state["mensaje_exito"] = "👤 ¡Estructura de Usuarios actualizada con éxito!"
                 st.session_state["pestaña_activa"] = 3
                 actualizar_tabla_excel(df_final_usuarios, "T_Usuarios")
+                st.rerun()
 
                 
         with sub_tabs[2]:

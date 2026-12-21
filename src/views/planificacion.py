@@ -44,10 +44,14 @@ def show_planificacion():
             if df_historico_plan.empty:
                 st.info("No hay planificaciones guardadas en la base de datos.")
             else:
+                region_perfil = str(st.session_state.get("region_usuario", "")).strip()
                 if rol == "coordinador":
-                    region_perfil = st.session_state["region_usuario"]
-                    st.info(f"📋 Mostrando planificaciones de la Región: **{region_perfil}**")
-                    df_filtrado_perfil = df_historico_plan[df_historico_plan["Región"] == region_perfil].copy()
+                    if region_perfil != "":
+                        st.info(f"📋 Mostrando planificaciones de la Región: **{region_perfil}**")
+                        df_filtrado_perfil = df_historico_plan[df_historico_plan["Región"] == region_perfil].copy()
+                    else:
+                        st.info("📋 Mostrando planificaciones de: **Todas las Regiones**")
+                        df_filtrado_perfil = df_historico_plan.copy()
                 else:
                     df_filtrado_perfil = df_historico_plan.copy()
                     
@@ -58,7 +62,7 @@ def show_planificacion():
                         fechas_disponibles = sorted(df_filtrado_perfil["Fecha"].dropna().unique(), reverse=True)
                         fecha_sel = st.selectbox("Filtrar por Fecha de Jornada:", ["Todas las Fechas"] + list(fechas_disponibles))
                     with col_m2:
-                        if rol == "administrador":
+                        if rol == "administrador" or (rol == "coordinador" and region_perfil == ""):
                             regiones_disp = ["Todas"] + list(df_filtrado_perfil["Región"].dropna().unique())
                             reg_sel = st.selectbox("Filtrar por Región:", regiones_disp)
                             if reg_sel != "Todas":

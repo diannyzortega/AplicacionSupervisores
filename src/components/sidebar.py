@@ -41,11 +41,13 @@ def render_sidebar():
     st.sidebar.markdown(html_avatar, unsafe_allow_html=True)
     
     # --- 2. MAPEO SEGURO DE ROLES ---
+    region_usuario = str(st.session_state.get("region_usuario", "")).strip()
+    rol_coordinador_txt = f"COORDINADOR {region_usuario.upper()}" if region_usuario else "COORDINADOR (TODAS)"
     mapeo_roles = {
         "1": "ADMINISTRADOR",
         "administrador": "ADMINISTRADOR",
-        "2": "COORDINADOR ANDES",
-        "coordinador": "COORDINADOR ANDES",
+        "2": rol_coordinador_txt,
+        "coordinador": rol_coordinador_txt,
         "3": "SUPERVISOR VENTAS",
         "supervisor": "SUPERVISOR VENTAS"
     }

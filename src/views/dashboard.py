@@ -65,10 +65,12 @@ def show_dashboard():
             supervisores_disp = [usuario_conectado]
             
         elif rol_limpio == "coordinador" or rol_limpio == "2":
-            region_coord = st.session_state.get("region_usuario", "")
-            df_tarde_completo = df_tarde_completo[df_tarde_completo["Región"].astype(str).str.strip().str.lower() == str(region_coord).lower().strip()].copy()
-            
-            regiones_disp = [region_coord]
+            region_coord = str(st.session_state.get("region_usuario", "")).strip()
+            if region_coord != "":
+                df_tarde_completo = df_tarde_completo[df_tarde_completo["Región"].astype(str).str.strip().str.lower() == region_coord.lower()].copy()
+                regiones_disp = [region_coord]
+            else:
+                regiones_disp = df_tarde_completo["Región"].dropna().unique().tolist()
             sucursales_disp = df_tarde_completo["Sucursal"].dropna().unique().tolist()
             supervisores_disp = df_tarde_completo["Supervisor"].dropna().unique().tolist()
             

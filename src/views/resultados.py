@@ -26,10 +26,14 @@ def show_resultados():
             if df_historico_cierres.empty:
                 st.info("No hay cierres de resultados guardados en la base de datos.")
             else:
+                region_perfil = str(st.session_state.get("region_usuario", "")).strip()
                 if rol == "coordinador":
-                    region_perfil = st.session_state["region_usuario"]
-                    st.info(f"📋 Mostrando cierres diarios de la Región: **{region_perfil}**")
-                    df_filtrado_cierres = df_historico_cierres[df_historico_cierres["Región"] == region_perfil].copy()
+                    if region_perfil != "":
+                        st.info(f"📋 Mostrando cierres diarios de la Región: **{region_perfil}**")
+                        df_filtrado_cierres = df_historico_cierres[df_historico_cierres["Región"] == region_perfil].copy()
+                    else:
+                        st.info("📋 Mostrando cierres diarios de: **Todas las Regiones**")
+                        df_filtrado_cierres = df_historico_cierres.copy()
                 else:
                     df_filtrado_cierres = df_historico_cierres.copy()
                     
@@ -40,7 +44,7 @@ def show_resultados():
                         fechas_disponibles_c = sorted(df_filtrado_cierres["Fecha_Cierre"].dropna().unique(), reverse=True)
                         fecha_sel_c = st.selectbox("Filtrar por Fecha de Cierre:", ["Todas las Fechas"] + list(fechas_disponibles_c), key="sb_fecha_c_cierre")
                     with col_c2:
-                        if rol == "administrador":
+                        if rol == "administrador" or (rol == "coordinador" and region_perfil == ""):
                             regiones_disp_c = ["Todas"] + list(df_filtrado_cierres["Región"].dropna().unique())
                             reg_sel_c = st.selectbox("Filtrar por Región:", regiones_disp_c, key="sb_reg_cierre")
                             if reg_sel_c != "Todas":
