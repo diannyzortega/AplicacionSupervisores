@@ -197,7 +197,7 @@ def show_planificacion():
                             <div style="display: flex; font-weight: bold; color: #cbd5e1; font-size: 14px;">
                                 <div style="flex: 1.2;">📅 Fecha</div>
                                 <div style="flex: 2;">👤 Responsable</div>
-                                <div style="flex: 1.5;">🏢 Sucursal</div>
+                                <div style="flex: 1.5;">🏃 Asesor</div>
                                 <div style="flex: 3.5;">🏃 Tipo de Actividad</div>
                                 <div style="flex: 2;">🎯 Objetivo</div>
                                 <div style="flex: 1.3; text-align: center;">🔍 Acción</div>
@@ -217,7 +217,11 @@ def show_planificacion():
                                 st.markdown(f"<p style='margin-top:6px; font-size:14px; font-weight:600;'>{supervisor_visual}</p>", unsafe_allow_html=True)
                             
                             with col3:
-                                st.markdown(f"<p style='margin-top:6px; font-size:14px; color:#94a3b8;'>{fila.get('Sucursal', 'N/A')}</p>", unsafe_allow_html=True)
+                                val_acomp = str(fila.get('Acompañamiento', '')).strip().lower()
+                                val_asesor = fila.get('Asesor')
+                                sin_asesor = pd.isna(val_asesor) or str(val_asesor).strip().lower() in ["nan", "", "none", "n/a", "na", "no especificado"]
+                                asesor_visual = "No aplica" if (val_acomp not in ["sí", "si"] or sin_asesor) else str(val_asesor).strip()
+                                st.markdown(f"<p style='margin-top:6px; font-size:14px; color:#94a3b8;'>{asesor_visual}</p>", unsafe_allow_html=True)
                             
                             with col4:
                                 modalidad_texto = fila.get('Modalidad', 'No especificada')

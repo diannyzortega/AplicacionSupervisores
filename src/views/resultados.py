@@ -69,6 +69,8 @@ def show_resultados():
                     
                     if "Asesor" in df_mañana_cruzar.columns: 
                         columnas_a_buscar.append("Asesor")
+                    if "Acompañamiento" in df_mañana_cruzar.columns:
+                        columnas_a_buscar.append("Acompañamiento")
                     if "Zona" in df_mañana_cruzar.columns: 
                         columnas_a_buscar.append("Zona")
                     if "Modalidad" in df_mañana_cruzar.columns:
@@ -99,6 +101,7 @@ def show_resultados():
                 
                 # Control por si no hay match matutino
                 if "Asesor" not in df_filtrado_cierres.columns: df_filtrado_cierres["Asesor"] = "No especificado"
+                if "Acompañamiento" not in df_filtrado_cierres.columns: df_filtrado_cierres["Acompañamiento"] = "No"
                 if "Zona" not in df_filtrado_cierres.columns: df_filtrado_cierres["Zona"] = "No especificada"
                 if "Objetivo" not in df_filtrado_cierres.columns: df_filtrado_cierres["Objetivo"] = "No especificado"
                 if "Modalidad" not in df_filtrado_cierres.columns: df_filtrado_cierres["Modalidad"] = "Acompañamiento en Calle"
@@ -252,7 +255,7 @@ def show_resultados():
                         <div style="display: flex; font-weight: bold; color: #cbd5e1; font-size: 14px;">
                             <div style="flex: 1.2;">📅 Fecha Cierre</div>
                             <div style="flex: 2;">👤 Supervisor</div>
-                            <div style="flex: 1.5;">🏢 Sucursal</div>
+                            <div style="flex: 1.5;">🏃 Asesor</div>
                             <div style="flex: 3.5;">🏃 Tipo de Jornada Ejecutada</div>
                             <div style="flex: 2;">📰 Resultados</div>
                             <div style="flex: 1.3; text-align: center;">📊 Acción</div>
@@ -271,7 +274,11 @@ def show_resultados():
                             st.markdown(f"<p style='margin-top:6px; font-size:14px; font-weight:600;'>{fila.get('Supervisor', 'N/A')}</p>", unsafe_allow_html=True)
                             
                         with col3:
-                            st.markdown(f"<p style='margin-top:6px; font-size:14px; color:#94a3b8;'>{fila.get('Sucursal', 'N/A')}</p>", unsafe_allow_html=True)
+                            val_acomp = str(fila.get('Acompañamiento', '')).strip().lower()
+                            val_asesor = fila.get('Asesor')
+                            sin_asesor = pd.isna(val_asesor) or str(val_asesor).strip().lower() in ["nan", "", "none", "n/a", "na", "no especificado"]
+                            asesor_visual = "No aplica" if (val_acomp not in ["sí", "si"] or sin_asesor) else str(val_asesor).strip()
+                            st.markdown(f"<p style='margin-top:6px; font-size:14px; color:#94a3b8;'>{asesor_visual}</p>", unsafe_allow_html=True)
                             
                         with col4:
                             modalidad_texto = fila.get('Modalidad', 'Acompañamiento en Calle')
