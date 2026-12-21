@@ -370,9 +370,9 @@ def show_resultados():
                 def_ape = int(datos_cierre_guardado.get("Clientes_Apertura_Nuevos", 0)) if modo_edicion_cierre else 0
                 def_pop = int(datos_cierre_guardado.get("Clts_Visita_Con_POP", 0)) if modo_edicion_cierre else 0
                 
-                def_1sku = int(datos_cierre_guardado.get("Clts_Con_1_SKU", 0)) if modo_edicion_cierre else 0
-                def_2sku = int(datos_cierre_guardado.get("Clts_Con_2_SKU", 0)) if modo_edicion_cierre else 0
-                def_3sku = int(datos_cierre_guardado.get("Clts_Con_Mas_3_SKU", 0)) if modo_edicion_cierre else 0
+                def_1sku = float(datos_cierre_guardado.get("Clts_Con_1_SKU", 0.0)) if (modo_edicion_cierre and pd.notna(datos_cierre_guardado.get("Clts_Con_1_SKU"))) else 0.0
+                def_2sku = float(datos_cierre_guardado.get("Clts_Con_2_SKU", 0.0)) if (modo_edicion_cierre and pd.notna(datos_cierre_guardado.get("Clts_Con_2_SKU"))) else 0.0
+                def_3sku = float(datos_cierre_guardado.get("Clts_Con_Mas_3_SKU", 0.0)) if (modo_edicion_cierre and pd.notna(datos_cierre_guardado.get("Clts_Con_Mas_3_SKU"))) else 0.0
                 
                 def_pasos = datos_cierre_guardado.get("Cumplio_Pasos_Visita", "Sí") if modo_edicion_cierre else "Sí"
                 def_catalogo = datos_cierre_guardado.get("Usa_Catalogo", "Sí") if modo_edicion_cierre else "Sí"
@@ -431,16 +431,9 @@ def show_resultados():
                         
                         with col_aud1:
                             st.write("**🛒 4. Penetración de SKU (Profundidad)**")
-                            st.caption(f"Distribuye los {clientes_activados} clientes según la variedad que se evidenció:")
-                            c_1sku = st.number_input("¿Cuántos clientes evidenciaron solo 1 SKU?", min_value=0, step=1, value=def_1sku, key=f"sku1_{sufijo_tarde}")
-                            c_2sku = st.number_input("¿Cuántos clientes evidenciaron exactamente 2 SKUs?", min_value=0, step=1, value=def_2sku, key=f"sku2_{sufijo_tarde}")
-                            c_3sku = st.number_input("¿Cuántos clientes evidenciaron 3 o más SKUs?", min_value=0, step=1, value=def_3sku, key=f"sku3_{sufijo_tarde}")
-                            
-                            suma_skus = c_1sku + c_2sku + c_3sku
-                            if suma_skus != clientes_activados:
-                                st.error(f"❌ La suma de clientes por SKU ({suma_skus}) no coincide con el total ingresado arriba ({clientes_activados}).")
-                            else:
-                                st.success("✅ Distribución del Mix de SKUs correcta.")
+                            c_1sku = st.number_input("¿Promedio de SKUs activados en Lucha?", min_value=0.0, step=0.1, format="%.2f", value=def_1sku, key=f"sku1_{sufijo_tarde}")
+                            c_2sku = st.number_input("¿Promedio de SKUs activados en Mortadela?", min_value=0.0, step=0.1, format="%.2f", value=def_2sku, key=f"sku2_{sufijo_tarde}")
+                            c_3sku = st.number_input("¿Promedio de SKUs activados en Queso?", min_value=0.0, step=0.1, format="%.2f", value=def_3sku, key=f"sku3_{sufijo_tarde}")
 
                         with col_aud2:
                             st.write("**🖼️ 5. Auditoría de Trade Marketing (POP)**")
@@ -484,9 +477,7 @@ def show_resultados():
                 etiqueta_boton = "🔄 Sobrescribir y Actualizar Cierre" if modo_edicion_cierre else "💾 Guardar Resultados del Día"
                 
                 if st.button(etiqueta_boton, use_container_width=True, key=f"btn_save_cierre_{sufijo_tarde}"):
-                    if modalidad_matutina not in ["Gestion Administrativa", "Otros"] and (c_1sku + c_2sku + c_3sku) != clientes_activados:
-                        st.error("❌ No se pueden guardar los datos. Corrija la distribución de SKUs para que coincida con el total ingresado.")
-                    elif modalidad_matutina in ["Gestion Administrativa", "Otros"] and novedades.strip() == "":
+                    if modalidad_matutina in ["Gestion Administrativa", "Otros"] and novedades.strip() == "":
                         st.error("❌ Por favor, redacte la minuta de los resultados o gestiones realizadas antes de guardar.")
                     else:
                         registro_tarde = {
@@ -495,7 +486,7 @@ def show_resultados():
                             "Meta_Cajas_Matutina": meta_cajas, "Meta_Kilos_Matutina": meta_kilos, "Meta_Cobranza_Matutina": meta_cobranza,
                             "Cajas_Reales": int(cajas_reales), "Kilos_Reales": float(kilos_reales), "Monto_Cobrado_Real": float(monto_cobrado), 
                             "Clientes_Activados": int(clientes_activados), "Clientes_Apertura_Nuevos": int(clientes_apertura), 
-                            "Clts_Visita_Con_POP": int(c_pop), "Clts_Con_1_SKU": int(c_1sku), "Clts_Con_2_SKU": int(c_2sku), "Clts_Con_Mas_3_SKU": int(c_3sku),
+                            "Clts_Visita_Con_POP": int(c_pop), "Clts_Con_1_SKU": float(c_1sku), "Clts_Con_2_SKU": float(c_2sku), "Clts_Con_Mas_3_SKU": float(c_3sku),
                             "Cumplio_Pasos_Visita": cumple_pasos, "Usa_Catalogo": usa_catalogo, "Calidad_Atencion": calidad_atencion, 
                             "Audito_Jamon": "Sí" if plan_audito_jamon else "No", "Obs_Jamon_Concurso": str(obs_jamon),
                             "Audito_Queso": "Sí" if plan_audito_queso else "No", "Obs_Queso_Concurso": str(obs_queso),

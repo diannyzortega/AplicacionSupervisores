@@ -183,7 +183,6 @@ def show_dashboard():
             
             else:
                 st.markdown("### 🔍 Análisis de Penetración y Ejecución en el Punto de Venta")
-                col_g1, col_g2 = st.columns(2)
                 
                 layout_premium = dict(
                     paper_bgcolor='rgba(0,0,0,0)', plot_bgcolor='rgba(0,0,0,0)',
@@ -192,37 +191,19 @@ def show_dashboard():
                     yaxis=dict(showgrid=True, gridcolor='#334155', zeroline=False, tickfont=dict(color='#94a3b8'))
                 )
                 
-                with col_g1:
-                    with st.container(border=True):
-                        st.markdown("<p style='font-weight:600; font-size:14px; margin-bottom:10px;'>🖼️ Cobertura de Material POP Real en Calle</p>", unsafe_allow_html=True)
-                        total_pop_visitas = df_dash["Clts_Visita_Con_POP"].sum() if "Clts_Visita_Con_POP" in df_dash.columns else 0
-                        pct_pop = (total_pop_visitas / total_clientes_act * 100) if total_clientes_act > 0 else 0.0
-                        
-                        df_chart_pop = pd.DataFrame([
-                            {"Estado": "Con POP", "Clientes": total_pop_visitas}, 
-                            {"Estado": "Sin POP", "Clientes": max(0, total_clientes_act - total_pop_visitas)}
-                        ])
-                        fig_pop = px.bar(df_chart_pop, x="Estado", y="Clientes", text_auto=True, color="Estado", color_discrete_map={"Con POP": "#10b981", "Sin POP": "#ef4444"})
-                        fig_pop.update_layout(**layout_premium, showlegend=False, title=f"Efectividad Real: {pct_pop:.1f}%")
-                        fig_pop.update_traces(textposition='outside', marker_line_width=0)
-                        st.plotly_chart(fig_pop, use_container_width=True, config={'displayModeBar': False})
-
-                with col_g2:
-                    with st.container(border=True):
-                        st.markdown("<p style='font-weight:600; font-size:14px; margin-bottom:10px;'>🛒 Distribución de Profundidad de Línea (Mix SKU)</p>", unsafe_allow_html=True)
-                        s1 = df_dash["Clts_Con_1_SKU"].sum() if "Clts_Con_1_SKU" in df_dash.columns else 0
-                        s2 = df_dash["Clts_Con_2_SKU"].sum() if "Clts_Con_2_SKU" in df_dash.columns else 0
-                        s3 = df_dash["Clts_Con_Mas_3_SKU"].sum() if "Clts_Con_Mas_3_SKU" in df_dash.columns else 0
-                        
-                        df_chart_sku = pd.DataFrame([
-                            {"Mix Portafolio": "1 SKU", "Clientes": s1}, 
-                            {"Mix Portafolio": "2 SKUs", "Clientes": s2}, 
-                            {"Mix Portafolio": "3+ SKUs", "Clientes": s3}
-                        ])
-                        fig_sku = px.bar(df_chart_sku, x="Mix Portafolio", y="Clientes", text_auto=True, color="Mix Portafolio", color_discrete_sequence=["#3b82f6", "#6366f1", "#8b5cf6"])
-                        fig_sku.update_layout(**layout_premium, showlegend=False)
-                        fig_sku.update_traces(textposition='outside', marker_line_width=0)
-                        st.plotly_chart(fig_sku, use_container_width=True, config={'displayModeBar': False})
+                with st.container(border=True):
+                    st.markdown("<p style='font-weight:600; font-size:14px; margin-bottom:10px;'>🖼️ Cobertura de Material POP Real en Calle</p>", unsafe_allow_html=True)
+                    total_pop_visitas = df_dash["Clts_Visita_Con_POP"].sum() if "Clts_Visita_Con_POP" in df_dash.columns else 0
+                    pct_pop = (total_pop_visitas / total_clientes_act * 100) if total_clientes_act > 0 else 0.0
+                    
+                    df_chart_pop = pd.DataFrame([
+                        {"Estado": "Con POP", "Clientes": total_pop_visitas}, 
+                        {"Estado": "Sin POP", "Clientes": max(0, total_clientes_act - total_pop_visitas)}
+                    ])
+                    fig_pop = px.bar(df_chart_pop, x="Estado", y="Clientes", text_auto=True, color="Estado", color_discrete_map={"Con POP": "#10b981", "Sin POP": "#ef4444"})
+                    fig_pop.update_layout(**layout_premium, showlegend=False, title=f"Efectividad Real: {pct_pop:.1f}%")
+                    fig_pop.update_traces(textposition='outside', marker_line_width=0)
+                    st.plotly_chart(fig_pop, use_container_width=True, config={'displayModeBar': False})
 
             # =========================================================
             # SECCIÓN SEPARADA: EVALUACIÓN Y AUDITORÍA DE CONCURSOS
