@@ -48,70 +48,69 @@ def show_historial():
             st.session_state.get("id_sucursal_actual", 0),
         )
 
-    # Renderizar filtros en columnas
-    # Si es Admin o Coordinador, mostramos filtro de empresa y supervisor arriba
+    # Renderizar filtros en columnas dentro de una tarjeta ordenada
     empresa_filtro_hist = "Todas"
-    if rol_actual in ["admin", "1", "coordinador", "2"]:
-        sups_lista = list(sups_qs)
-        empresas_set = set()
-        for s in sups_lista:
-            empresas_set.update(obtener_empresas_usuario(s.id_usuario))
-        empresas_disp = ["Todas"] + sorted(empresas_set)
+    with st.container(border=True):
+        if rol_actual in ["admin", "1", "coordinador", "2"]:
+            sups_lista = list(sups_qs)
+            empresas_set = set()
+            for s in sups_lista:
+                empresas_set.update(obtener_empresas_usuario(s.id_usuario))
+            empresas_disp = ["Todas"] + sorted(empresas_set)
 
-        col_emp, col_sup, col_agrupar_sub, col_periodo_sel = st.columns(4)
-        with col_emp:
-            empresa_filtro_hist = st.selectbox("Filtrar por Empresa:", empresas_disp, key="sb_emp_hist")
-        if empresa_filtro_hist != "Todas":
-            ids_sups_emp = [s.id_usuario for s in sups_lista if empresa_filtro_hist in obtener_empresas_usuario(s.id_usuario)]
-            sups_qs = sups_qs.filter(id_usuario__in=ids_sups_emp)
-            asesores_qs = asesores_qs.filter(id_usuario__in=ids_sups_emp)
+            col_emp, col_sup, col_asesor = st.columns(3)
+            with col_emp:
+                empresa_filtro_hist = st.selectbox("🏷️ Empresa:", empresas_disp, key="sb_emp_hist")
+            if empresa_filtro_hist != "Todas":
+                ids_sups_emp = [s.id_usuario for s in sups_lista if empresa_filtro_hist in obtener_empresas_usuario(s.id_usuario)]
+                sups_qs = sups_qs.filter(id_usuario__in=ids_sups_emp)
+                asesores_qs = asesores_qs.filter(id_usuario__in=ids_sups_emp)
 
-        with col_sup:
-            opciones_sups = ["Todos"] + [f"{s.id_usuario} - {s.nombre}" for s in sups_qs]
-            sup_sel = st.selectbox("Filtrar por Supervisor:", opciones_sups)
-            
-            if sup_sel != "Todos":
-                id_sup_filtro = int(sup_sel.split(" - ")[0].strip())
-                asesores_qs = asesores_qs.filter(id_usuario=id_sup_filtro)
+            with col_sup:
+                opciones_sups = ["Todos"] + [f"{s.id_usuario} - {s.nombre}" for s in sups_qs]
+                sup_sel = st.selectbox("👤 Supervisor:", opciones_sups)
+                if sup_sel != "Todos":
+                    id_sup_filtro = int(sup_sel.split(" - ")[0].strip())
+                    asesores_qs = asesores_qs.filter(id_usuario=id_sup_filtro)
 
-        if empresa_filtro_hist != "Todas" and asesores_qs.exists():
-            ids_ase_emp = [a.id_asesor for a in asesores_qs if obtener_empresa_asesor(a) == empresa_filtro_hist]
-            asesores_qs = asesores_qs.filter(id_asesor__in=ids_ase_emp)
-        with col_agrupar_sub:
-            opcion_agrupar = st.selectbox("Ver acumulado por:", ["Día", "Semana", "Mes"])
-    else:
-        col_agrupar, col_periodo_sel = st.columns(2)
-        with col_agrupar:
-            opcion_agrupar = st.selectbox("Ver acumulado por:", ["Día", "Semana", "Mes"])
-            
-    placeholder_periodo = col_periodo_sel.empty()
+            if empresa_filtro_hist != "Todas" and asesores_qs.exists():
+                ids_ase_emp = [a.id_asesor for a in asesores_qs if obtener_empresa_asesor(a) == empresa_filtro_hist]
+                asesores_qs = asesores_qs.filter(id_asesor__in=ids_ase_emp)
 
-    # Selector de Asesor y Categoría
-    col_asesor, col_cat = st.columns(2)
-    
-    asesores_dict = {a.id_asesor: a.nombre_asesor for a in asesores_qs}
-    cats_qs = Categoria.objects.all()
-    if rol_actual not in ["admin", "1", "coordinador", "2"]:
-        emp_sesion_h = str(st.session_state.get("empresa_usuario", "")).strip()
-        id_suc_h = st.session_state.get("id_sucursal_actual", 0)
-        if emp_sesion_h in EMPRESAS_SUCURSAL:
-            empresa_sup = emp_sesion_h
-        elif id_suc_h:
-            empresa_sup = obtener_empresa_sucursal(id_sucursal=id_suc_h)
+            col_cat, col_agrupar_sub, col_periodo_sel = st.columns(3)
+            with col_agrupar_sub:
+                opcion_agrupar = st.selectbox("📊 Ver acumulado por:", ["Día", "Semana", "Mes"])
         else:
-            empresa_sup = obtener_empresa_usuario(id_usuario_actual)
-        cats_qs = filtrar_categorias_por_empresa(cats_qs, empresa_sup)
-    elif empresa_filtro_hist != "Todas":
-        cats_qs = filtrar_categorias_por_empresa(cats_qs, empresa_filtro_hist)
-    categorias_dict = {c.id_categoria: c.nombre_categoria for c in cats_qs}
+            col_asesor, col_cat = st.columns(2)
+            col_agrupar, col_periodo_sel = st.columns(2)
+            with col_agrupar:
+                opcion_agrupar = st.selectbox("📊 Ver acumulado por:", ["Día", "Semana", "Mes"])
 
-    with col_asesor:
-        opciones_asesor = ["Todos"] + [f"{k} - {v}" for k, v in asesores_dict.items()]
-        asesor_sel = st.selectbox("Filtrar por Asesor:", opciones_asesor)
+        placeholder_periodo = col_periodo_sel.empty()
 
-    with col_cat:
-        opciones_cat = ["Todas"] + [f"{k} - {v}" for k, v in categorias_dict.items()]
-        categoria_sel = st.selectbox("Filtrar por Categoría:", opciones_cat)
+        asesores_dict = {a.id_asesor: a.nombre_asesor for a in asesores_qs}
+        cats_qs = Categoria.objects.all()
+        if rol_actual not in ["admin", "1", "coordinador", "2"]:
+            emp_sesion_h = str(st.session_state.get("empresa_usuario", "")).strip()
+            id_suc_h = st.session_state.get("id_sucursal_actual", 0)
+            if emp_sesion_h in EMPRESAS_SUCURSAL:
+                empresa_sup = emp_sesion_h
+            elif id_suc_h:
+                empresa_sup = obtener_empresa_sucursal(id_sucursal=id_suc_h)
+            else:
+                empresa_sup = obtener_empresa_usuario(id_usuario_actual)
+            cats_qs = filtrar_categorias_por_empresa(cats_qs, empresa_sup)
+        elif empresa_filtro_hist != "Todas":
+            cats_qs = filtrar_categorias_por_empresa(cats_qs, empresa_filtro_hist)
+        categorias_dict = {c.id_categoria: c.nombre_categoria for c in cats_qs}
+
+        with col_asesor:
+            opciones_asesor = ["Todos"] + [f"{k} - {v}" for k, v in asesores_dict.items()]
+            asesor_sel = st.selectbox("🏃 Asesor:", opciones_asesor)
+
+        with col_cat:
+            opciones_cat = ["Todas"] + [f"{k} - {v}" for k, v in categorias_dict.items()]
+            categoria_sel = st.selectbox("📦 Categoría:", opciones_cat)
 
     # Query inicial filtrado a los asesores permitidos
     ids_asesores_permitidos = list(asesores_qs.values_list('id_asesor', flat=True))

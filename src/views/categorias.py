@@ -59,11 +59,12 @@ def show_categorias():
             7: "Julio", 8: "Agosto", 9: "Septiembre", 10: "Octubre", 11: "Noviembre", 12: "Diciembre"
         }
         mes_defecto = meses_es[hoy.month]
-        col_f_mes_v, col_f_emp_v = st.columns(2)
-        with col_f_mes_v:
-            mes_seleccionado = st.selectbox("Filtrar por Mes:", meses_filtro, index=meses_filtro.index(mes_defecto), key=f"filtro_mes_cats_{index_pestana_guardar}")
-        with col_f_emp_v:
-            empresa_filtro_sel = st.selectbox("Filtrar por Empresa:", ["Todas"] + EMPRESAS_SUCURSAL, key=f"filtro_emp_cats_{index_pestana_guardar}")
+        with st.container(border=True):
+            col_f_mes_v, col_f_emp_v = st.columns(2)
+            with col_f_mes_v:
+                mes_seleccionado = st.selectbox("📅 Filtrar por Mes:", meses_filtro, index=meses_filtro.index(mes_defecto), key=f"filtro_mes_cats_{index_pestana_guardar}")
+            with col_f_emp_v:
+                empresa_filtro_sel = st.selectbox("🏷️ Filtrar por Empresa:", ["Todas"] + EMPRESAS_SUCURSAL, key=f"filtro_emp_cats_{index_pestana_guardar}")
 
         # Filtrar categorías visibles según el rol del coordinador (id_region_usuario == 0 ve todas)
         if rol == "coordinador" and id_region_usuario != 0:

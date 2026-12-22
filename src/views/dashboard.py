@@ -101,22 +101,24 @@ def show_dashboard():
         # Bloque de Filtros Estilizado
         with st.container(border=True):
             if es_supervisor:
-                col_f1, col_f2, col_f3, col_f4 = st.columns(4)
                 empresa_filtro = "Todas"
-                with col_f1: 
+                col_f1, col_f2 = st.columns(2)
+                with col_f1:
                     region_filtro = st.multiselect("📍 Región:", options=regiones_disp, default=regiones_disp, disabled=True)
-                with col_f2: 
+                with col_f2:
                     suc_opciones = df_tarde_completo[df_tarde_completo["Región"].isin(region_filtro)]["Sucursal"].dropna().unique().tolist()
                     sucursal_filtro = st.selectbox("🏢 Sucursal:", options=suc_opciones, index=0 if suc_opciones else None, disabled=True)
-                with col_f3: 
+
+                col_f3, col_f4 = st.columns(2)
+                with col_f3:
                     sup_opciones = df_tarde_completo[df_tarde_completo["Sucursal"] == sucursal_filtro]["Supervisor"].dropna().unique().tolist()
                     supervisor_filtro = st.selectbox("👤 Supervisor:", options=sup_opciones, index=0 if sup_opciones else None, disabled=True)
                 with col_f4:
                     fechas_disponibles_dash = sorted(df_tarde_completo["Fecha_Cierre"].dropna().unique(), reverse=True)
                     fecha_filtro_sel = st.selectbox("📅 Fecha de Jornada:", ["Acumulado Histórico"] + list(fechas_disponibles_dash))
             else:
-                col_f1, col_f_emp, col_f2, col_f3, col_f4 = st.columns(5)
-                with col_f1: 
+                col_f1, col_f_emp, col_f2 = st.columns([1.4, 1, 1.2])
+                with col_f1:
                     region_filtro = st.multiselect("📍 Región:", options=regiones_disp, default=regiones_disp)
                 df_reg_filtrado = df_tarde_completo[df_tarde_completo["Región"].isin(region_filtro)]
                 with col_f_emp:
@@ -124,10 +126,12 @@ def show_dashboard():
                     empresa_filtro = st.selectbox("🏷️ Empresa:", options=empresas_disp_dash, key="sb_emp_dash")
                 if empresa_filtro != "Todas":
                     df_reg_filtrado = df_reg_filtrado[df_reg_filtrado["Empresa"] == empresa_filtro]
-                with col_f2: 
+                with col_f2:
                     suc_opciones = df_reg_filtrado["Sucursal"].dropna().unique().tolist()
                     sucursal_filtro = st.selectbox("🏢 Sucursal:", options=suc_opciones, index=0 if suc_opciones else None)
-                with col_f3: 
+
+                col_f3, col_f4 = st.columns(2)
+                with col_f3:
                     sup_opciones = df_reg_filtrado[df_reg_filtrado["Sucursal"] == sucursal_filtro]["Supervisor"].dropna().unique().tolist()
                     supervisor_filtro = st.selectbox("👤 Supervisor:", options=sup_opciones, index=0 if sup_opciones else None)
                 with col_f4:

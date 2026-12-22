@@ -48,27 +48,34 @@ def show_resultados():
                     
                 # --- BLOQUE DE FILTROS SUPERIORES INTERACTIVOS ---
                 with st.container(border=True):
-                    col_c1, col_c2, col_c3 = st.columns([1.5, 1.5, 2])
-                    with col_c1:
-                        fechas_disponibles_c = sorted(df_filtrado_cierres["Fecha_Cierre"].dropna().unique(), reverse=True)
-                        fecha_sel_c = st.selectbox("Filtrar por Fecha de Cierre:", ["Todas las Fechas"] + list(fechas_disponibles_c), key="sb_fecha_c_cierre")
-                    with col_c2:
-                        if rol == "administrador" or (rol == "coordinador" and region_perfil == ""):
+                    mostrar_reg_cierre = rol == "administrador" or (rol == "coordinador" and region_perfil == "")
+                    if mostrar_reg_cierre:
+                        col_r, col_e, col_s = st.columns(3)
+                        with col_r:
                             regiones_disp_c = ["Todas"] + list(df_filtrado_cierres["Región"].dropna().unique())
-                            reg_sel_c = st.selectbox("Filtrar por Región:", regiones_disp_c, key="sb_reg_cierre")
+                            reg_sel_c = st.selectbox("📍 Región:", regiones_disp_c, key="sb_reg_cierre")
                             if reg_sel_c != "Todas":
                                 df_filtrado_cierres = df_filtrado_cierres[df_filtrado_cierres["Región"] == reg_sel_c]
+                    else:
+                        col_e, col_s = st.columns(2)
 
+                    with col_e:
                         empresas_disp_c = ["Todas"] + sorted(df_filtrado_cierres["Empresa"].dropna().unique().tolist())
-                        emp_sel_c = st.selectbox("Filtrar por Empresa:", empresas_disp_c, key="sb_emp_cierre")
+                        emp_sel_c = st.selectbox("🏷️ Empresa:", empresas_disp_c, key="sb_emp_cierre")
                         if emp_sel_c != "Todas":
                             df_filtrado_cierres = df_filtrado_cierres[df_filtrado_cierres["Empresa"] == emp_sel_c]
-                        
+
+                    with col_s:
                         sucursales_disp_c = ["Todas"] + list(df_filtrado_cierres["Sucursal"].dropna().unique())
-                        suc_sel_c = st.selectbox("Filtrar por Sucursal:", sucursales_disp_c, key="sb_suc_cierre")
+                        suc_sel_c = st.selectbox("🏢 Sucursal:", sucursales_disp_c, key="sb_suc_cierre")
                         if suc_sel_c != "Todas":
                             df_filtrado_cierres = df_filtrado_cierres[df_filtrado_cierres["Sucursal"] == suc_sel_c]
-                    with col_c3:
+
+                    col_f, col_b = st.columns([1.2, 2])
+                    with col_f:
+                        fechas_disponibles_c = sorted(df_filtrado_cierres["Fecha_Cierre"].dropna().unique(), reverse=True)
+                        fecha_sel_c = st.selectbox("📅 Fecha de Cierre:", ["Todas las Fechas"] + list(fechas_disponibles_c), key="sb_fecha_c_cierre")
+                    with col_b:
                         busqueda_c = st.text_input("🔍 Buscar por Supervisor:", placeholder="Ej: Jhon, Karla...", key="txt_bus_cierre")
 
                 if fecha_sel_c != "Todas las Fechas":

@@ -58,23 +58,25 @@ def show_seguimiento():
             empresas_set.update(obtener_empresas_usuario(s.id_usuario))
         empresas_disp = ["Todas"] + sorted(empresas_set)
 
-        col_emp, col_sup, col_asesor, col_mes, col_ano = st.columns(5)
-        with col_emp:
-            emp_filtro_seg = st.selectbox("Filtrar por Empresa:", empresas_disp, key="sb_emp_seg")
-        if emp_filtro_seg != "Todas":
-            ids_sups_emp = [s.id_usuario for s in sups_lista if emp_filtro_seg in obtener_empresas_usuario(s.id_usuario)]
-            sups = sups.filter(id_usuario__in=ids_sups_emp)
+        filtros_box = st.container(border=True)
+        with filtros_box:
+            col_emp, col_sup, col_asesor = st.columns(3)
+            with col_emp:
+                emp_filtro_seg = st.selectbox("🏷️ Empresa:", empresas_disp, key="sb_emp_seg")
+            if emp_filtro_seg != "Todas":
+                ids_sups_emp = [s.id_usuario for s in sups_lista if emp_filtro_seg in obtener_empresas_usuario(s.id_usuario)]
+                sups = sups.filter(id_usuario__in=ids_sups_emp)
 
-        lista_sups = [f"{s.id_usuario} - {s.nombre}" for s in sups]
-        
-        with col_sup:
-            opciones_sups = ["Todos"] + [f"{s.id_usuario} - {s.nombre}" for s in sups]
-            sup_box = st.selectbox("Filtrar por Supervisor:", opciones_sups)
-            if sup_box != "Todos":
-                id_sup_filtro = int(sup_box.split(" - ")[0].strip())
-                supervisor_seleccionado = id_sup_filtro
-            else:
-                supervisor_seleccionado = "Todos"
+            lista_sups = [f"{s.id_usuario} - {s.nombre}" for s in sups]
+            with col_sup:
+                opciones_sups = ["Todos"] + [f"{s.id_usuario} - {s.nombre}" for s in sups]
+                sup_box = st.selectbox("👤 Supervisor:", opciones_sups)
+                if sup_box != "Todos":
+                    id_sup_filtro = int(sup_box.split(" - ")[0].strip())
+                    supervisor_seleccionado = id_sup_filtro
+                else:
+                    supervisor_seleccionado = "Todos"
+            col_mes, col_ano = st.columns(2)
 
         bloquear_edicion = True
     else:
@@ -83,7 +85,9 @@ def show_seguimiento():
             return
         emp_filtro_seg = "Todas"
         supervisor_seleccionado = id_usuario_actual
-        col_asesor, col_mes, col_ano = st.columns(3)
+        filtros_box = st.container(border=True)
+        with filtros_box:
+            col_asesor, col_mes, col_ano = st.columns(3)
 
     # Obtener los asesores del supervisor seleccionado o de todos los permitidos
     if rol_actual not in ["admin", "1", "coordinador", "2"]:
@@ -112,15 +116,15 @@ def show_seguimiento():
     lista_asesores = [f"{a.id_asesor} - {a.nombre_asesor}" for a in asesores_qs]
     
     with col_asesor:
-        asesor_sel = st.selectbox("Seleccione el Asesor Comercial:", lista_asesores)
+        asesor_sel = st.selectbox("🏃 Asesor Comercial:", lista_asesores)
 
     with col_mes:
         mes_sel_idx = list(meses_es.keys()).index(hoy.month)
-        mes_nombre = st.selectbox("Mes de Evaluación:", list(meses_es.values()), index=mes_sel_idx)
+        mes_nombre = st.selectbox("📅 Mes de Evaluación:", list(meses_es.values()), index=mes_sel_idx)
         mes_num = [k for k, v in meses_es.items() if v == mes_nombre][0]
 
     with col_ano:
-        ano_sel = st.selectbox("Año de Evaluación:", anos, index=1)
+        ano_sel = st.selectbox("🗓️ Año de Evaluación:", anos, index=1)
 
     # Bloquear edición si el mes/año de evaluación seleccionado no es el actual
     es_mes_actual = (ano_sel == hoy.year and mes_num == hoy.month)

@@ -67,27 +67,34 @@ def show_planificacion():
                     
                 # --- BLOQUE DE FILTROS SUPERIORES INTERACTIVOS ---
                 with st.container(border=True):
-                    col_m1, col_m2, col_m3 = st.columns([1.5, 1.5, 2])
-                    with col_m1:
-                        fechas_disponibles = sorted(df_filtrado_perfil["Fecha"].dropna().unique(), reverse=True)
-                        fecha_sel = st.selectbox("Filtrar por Fecha de Jornada:", ["Todas las Fechas"] + list(fechas_disponibles))
-                    with col_m2:
-                        if rol == "administrador" or (rol == "coordinador" and region_perfil == ""):
+                    mostrar_reg_plan = rol == "administrador" or (rol == "coordinador" and region_perfil == "")
+                    if mostrar_reg_plan:
+                        col_r, col_e, col_s = st.columns(3)
+                        with col_r:
                             regiones_disp = ["Todas"] + list(df_filtrado_perfil["Región"].dropna().unique())
-                            reg_sel = st.selectbox("Filtrar por Región:", regiones_disp)
+                            reg_sel = st.selectbox("📍 Región:", regiones_disp)
                             if reg_sel != "Todas":
                                 df_filtrado_perfil = df_filtrado_perfil[df_filtrado_perfil["Región"] == reg_sel]
+                    else:
+                        col_e, col_s = st.columns(2)
 
+                    with col_e:
                         empresas_disp = ["Todas"] + sorted(df_filtrado_perfil["Empresa"].dropna().unique().tolist())
-                        emp_sel = st.selectbox("Filtrar por Empresa:", empresas_disp, key="sb_emp_plan")
+                        emp_sel = st.selectbox("🏷️ Empresa:", empresas_disp, key="sb_emp_plan")
                         if emp_sel != "Todas":
                             df_filtrado_perfil = df_filtrado_perfil[df_filtrado_perfil["Empresa"] == emp_sel]
-                        
+
+                    with col_s:
                         sucursales_disp = ["Todas"] + list(df_filtrado_perfil["Sucursal"].dropna().unique())
-                        suc_sel = st.selectbox("Filtrar por Sucursal:", sucursales_disp)
+                        suc_sel = st.selectbox("🏢 Sucursal:", sucursales_disp)
                         if suc_sel != "Todas":
                             df_filtrado_perfil = df_filtrado_perfil[df_filtrado_perfil["Sucursal"] == suc_sel]
-                    with col_m3:
+
+                    col_f, col_b = st.columns([1.2, 2])
+                    with col_f:
+                        fechas_disponibles = sorted(df_filtrado_perfil["Fecha"].dropna().unique(), reverse=True)
+                        fecha_sel = st.selectbox("📅 Fecha de Jornada:", ["Todas las Fechas"] + list(fechas_disponibles))
+                    with col_b:
                         busqueda = st.text_input("🔍 Buscar por Supervisor o Asesor Comercial:", placeholder="Ej: Jhon, Equipo A1...")
 
                 # Aplicación de segmentaciones secundarias
