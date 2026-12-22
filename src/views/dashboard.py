@@ -8,6 +8,7 @@ def show_dashboard():
     import pandas as pd
     import plotly.express as px
     from src.database.queries import cargar_tabla_cached
+    from src.database.empresa import mapear_empresa_en_df
 
     # Título estático inicial rápido
     st.title("📊 Panel de Indicadores Comerciales")
@@ -17,6 +18,7 @@ def show_dashboard():
     # Carga de datos mediante caché protegida
     df_mañana = cargar_tabla_cached("Planificacion_Semanal")
     df_tarde = cargar_tabla_cached("Resultados_Tarde")
+    tb_sucursales = cargar_tabla_cached("T_Sucursales")
     
     # Captura limpia de roles y usuario de la sesión
     rol_limpio = str(st.session_state.get("rol_actual", "")).lower().strip()
@@ -55,6 +57,8 @@ def show_dashboard():
     if "Asesor" not in df_tarde_completo.columns:
         df_tarde_completo["Asesor"] = "Asesor sin nombre"
 
+    df_tarde_completo = mapear_empresa_en_df(df_tarde_completo, tb_sucursales, col_sucursal="Sucursal")
+
     # =========================================================
     # ⚙️ DEFINICIÓN DE ÁMBITOS VISUALES
     # =========================================================
@@ -81,19 +85,39 @@ def show_dashboard():
 
         # Bloque de Filtros Estilizado
         with st.container(border=True):
-            col_f1, col_f2, col_f3, col_f4 = st.columns(4)
-            
-            with col_f1: 
-                region_filtro = st.multiselect("📍 Región:", options=regiones_disp, default=regiones_disp, disabled=es_supervisor)
-            with col_f2: 
-                suc_opciones = df_tarde_completo[df_tarde_completo["Región"].isin(region_filtro)]["Sucursal"].dropna().unique().tolist()
-                sucursal_filtro = st.selectbox("🏢 Sucursal:", options=suc_opciones, index=0 if suc_opciones else None, disabled=es_supervisor)
-            with col_f3: 
-                sup_opciones = df_tarde_completo[df_tarde_completo["Sucursal"] == sucursal_filtro]["Supervisor"].dropna().unique().tolist()
-                supervisor_filtro = st.selectbox("👤 Supervisor:", options=sup_opciones, index=0 if sup_opciones else None, disabled=es_supervisor)
-            with col_f4:
-                fechas_disponibles_dash = sorted(df_tarde_completo["Fecha_Cierre"].dropna().unique(), reverse=True)
-                fecha_filtro_sel = st.selectbox("📅 Fecha de Jornada:", ["Acumulado Histórico"] + list(fechas_disponibles_dash))
+            if es_supervisor:
+                col_f1, col_f2, col_f3, col_f4 = st.columns(4)
+                empresa_filtro = "Todas"
+                with col_f1: 
+                    region_filtro = st.multiselect("📍 Región:", options=regiones_disp, default=regiones_disp, disabled=True)
+                with col_f2: 
+                    suc_opciones = df_tarde_completo[df_tarde_completo["Región"].isin(region_filtro)]["Sucursal"].dropna().unique().tolist()
+                    sucursal_filtro = st.selectbox("🏢 Sucursal:", options=suc_opciones, index=0 if suc_opciones else None, disabled=True)
+                with col_f3: 
+                    sup_opciones = df_tarde_completo[df_tarde_completo["Sucursal"] == sucursal_filtro]["Supervisor"].dropna().unique().tolist()
+                    supervisor_filtro = st.selectbox("👤 Supervisor:", options=sup_opciones, index=0 if sup_opciones else None, disabled=True)
+                with col_f4:
+                    fechas_disponibles_dash = sorted(df_tarde_completo["Fecha_Cierre"].dropna().unique(), reverse=True)
+                    fecha_filtro_sel = st.selectbox("📅 Fecha de Jornada:", ["Acumulado Histórico"] + list(fechas_disponibles_dash))
+            else:
+                col_f1, col_f_emp, col_f2, col_f3, col_f4 = st.columns(5)
+                with col_f1: 
+                    region_filtro = st.multiselect("📍 Región:", options=regiones_disp, default=regiones_disp)
+                df_reg_filtrado = df_tarde_completo[df_tarde_completo["Región"].isin(region_filtro)]
+                with col_f_emp:
+                    empresas_disp_dash = ["Todas"] + sorted(df_reg_filtrado["Empresa"].dropna().unique().tolist())
+                    empresa_filtro = st.selectbox("🏷️ Empresa:", options=empresas_disp_dash, key="sb_emp_dash")
+                if empresa_filtro != "Todas":
+                    df_reg_filtrado = df_reg_filtrado[df_reg_filtrado["Empresa"] == empresa_filtro]
+                with col_f2: 
+                    suc_opciones = df_reg_filtrado["Sucursal"].dropna().unique().tolist()
+                    sucursal_filtro = st.selectbox("🏢 Sucursal:", options=suc_opciones, index=0 if suc_opciones else None)
+                with col_f3: 
+                    sup_opciones = df_reg_filtrado[df_reg_filtrado["Sucursal"] == sucursal_filtro]["Supervisor"].dropna().unique().tolist()
+                    supervisor_filtro = st.selectbox("👤 Supervisor:", options=sup_opciones, index=0 if sup_opciones else None)
+                with col_f4:
+                    fechas_disponibles_dash = sorted(df_tarde_completo["Fecha_Cierre"].dropna().unique(), reverse=True)
+                    fecha_filtro_sel = st.selectbox("📅 Fecha de Jornada:", ["Acumulado Histórico"] + list(fechas_disponibles_dash))
 
         # =========================================================
         # 🔒 FILTRADO FINAL DE SEGURIDAD ULTRA-ESTRICTO
@@ -107,6 +131,8 @@ def show_dashboard():
                 (df_tarde_completo["Sucursal"] == sucursal_filtro) &
                 (df_tarde_completo["Supervisor"] == supervisor_filtro)
             ].copy()
+            if empresa_filtro != "Todas":
+                df_dash = df_dash[df_dash["Empresa"] == empresa_filtro]
 
         if fecha_filtro_sel != "Acumulado Histórico":
             df_dash = df_dash[df_dash["Fecha_Cierre"] == str(fecha_filtro_sel)]

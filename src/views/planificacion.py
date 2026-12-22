@@ -5,6 +5,11 @@ import plotly.express as px
 from datetime import datetime
 import time
 from src.database.queries import cargar_tabla_cached, actualizar_tabla_excel
+from src.database.empresa import (
+    empresa_tiene_concursos,
+    mapear_empresa_en_df,
+    obtener_empresa_sucursal,
+)
 
 # ---- Helper functions for keeping closures in sync ----
 
@@ -44,6 +49,7 @@ def show_planificacion():
             if df_historico_plan.empty:
                 st.info("No hay planificaciones guardadas en la base de datos.")
             else:
+                tb_sucursales = cargar_tabla_cached("T_Sucursales")
                 region_perfil = str(st.session_state.get("region_usuario", "")).strip()
                 if rol == "coordinador":
                     if region_perfil != "":
@@ -54,6 +60,8 @@ def show_planificacion():
                         df_filtrado_perfil = df_historico_plan.copy()
                 else:
                     df_filtrado_perfil = df_historico_plan.copy()
+
+                df_filtrado_perfil = mapear_empresa_en_df(df_filtrado_perfil, tb_sucursales, col_sucursal="Sucursal")
                     
                 # --- BLOQUE DE FILTROS SUPERIORES INTERACTIVOS ---
                 with st.container(border=True):
@@ -67,6 +75,11 @@ def show_planificacion():
                             reg_sel = st.selectbox("Filtrar por Región:", regiones_disp)
                             if reg_sel != "Todas":
                                 df_filtrado_perfil = df_filtrado_perfil[df_filtrado_perfil["Región"] == reg_sel]
+
+                        empresas_disp = ["Todas"] + sorted(df_filtrado_perfil["Empresa"].dropna().unique().tolist())
+                        emp_sel = st.selectbox("Filtrar por Empresa:", empresas_disp, key="sb_emp_plan")
+                        if emp_sel != "Todas":
+                            df_filtrado_perfil = df_filtrado_perfil[df_filtrado_perfil["Empresa"] == emp_sel]
                         
                         sucursales_disp = ["Todas"] + list(df_filtrado_perfil["Sucursal"].dropna().unique())
                         suc_sel = st.selectbox("Filtrar por Sucursal:", sucursales_disp)
@@ -256,6 +269,8 @@ def show_planificacion():
             region_nombre = st.session_state["region_usuario"]
             supervisor_nombre = st.session_state["usuario_actual"]
             id_supervisor_activo = st.session_state["id_usuario_actual"]
+            empresa_actual = obtener_empresa_sucursal(nombre_sucursal=suc_selec) if suc_selec else st.session_state.get("empresa_usuario", "Chargon")
+            tiene_concursos = empresa_tiene_concursos(empresa_actual)
             
             if "msg_exito_crear" in st.session_state:
                 st.success(st.session_state["msg_exito_crear"])
@@ -316,10 +331,13 @@ def show_planificacion():
                     opciones_enfoque = ["Barrido(Captación)", "Desarrollo(Oportunidad)"]
                     enfoques_seleccionados_n = st.multiselect("Enfoque:", opciones_enfoque, key=f"enf_s_n_{sufijo_p}")
                     
-                    st.markdown("#### 🏆 Auditoría de Concursos")
-                    col_con1, col_con2 = st.columns(2)
-                    auditar_concurso_a_n = col_con1.checkbox("Auditar Concurso de Jamones", key=f"aud_j_n_{sufijo_p}")
-                    auditar_concurso_b_n = col_con2.checkbox("Auditar Concurso de Quesos", key=f"aud_q_n_{sufijo_p}")
+                    if tiene_concursos:
+                        st.markdown("#### 🏆 Auditoría de Concursos")
+                        col_con1, col_con2 = st.columns(2)
+                        auditar_concurso_a_n = col_con1.checkbox("Auditar Concurso de Jamones", key=f"aud_j_n_{sufijo_p}")
+                        auditar_concurso_b_n = col_con2.checkbox("Auditar Concurso de Quesos", key=f"aud_q_n_{sufijo_p}")
+                    else:
+                        auditar_concurso_a_n, auditar_concurso_b_n = False, False
                     
                     st.markdown("### 📦 Proyección de Cuotas")
                     col_v1, col_v2, col_v3 = st.columns(3)
@@ -463,10 +481,13 @@ def show_planificacion():
                                 
                                 enfoques_seleccionados_e = st.multiselect("Enfoque:", options=opciones_enfoque, default=valid_enf_defaults, key=f"enf_s_e_{sufijo}")
                                 
-                                st.markdown("#### 🏆 Auditoría de Concursos")
-                                col_cone1, col_cone2 = st.columns(2)
-                                auditar_concurso_a_e = col_cone1.checkbox("Auditar Concurso de Jamones", value=aud_jamon_def, key=f"aud_j_e_{sufijo}")
-                                auditar_concurso_b_e = col_cone2.checkbox("Auditar Concurso de Quesos", value=aud_queso_def, key=f"aud_q_e_{sufijo}")
+                                if tiene_concursos:
+                                    st.markdown("#### 🏆 Auditoría de Concursos")
+                                    col_cone1, col_cone2 = st.columns(2)
+                                    auditar_concurso_a_e = col_cone1.checkbox("Auditar Concurso de Jamones", value=aud_jamon_def, key=f"aud_j_e_{sufijo}")
+                                    auditar_concurso_b_e = col_cone2.checkbox("Auditar Concurso de Quesos", value=aud_queso_def, key=f"aud_q_e_{sufijo}")
+                                else:
+                                    auditar_concurso_a_e, auditar_concurso_b_e = False, False
                                 
                                 st.markdown("### 📦 Proyección de Cuotas")
                                 col_ve1, col_ve2, col_ve3 = st.columns(3)

@@ -59,6 +59,9 @@ def render_sidebar():
         
     st.sidebar.write(f"👤 **Usuario:** {nombre_usuario}")
     st.sidebar.write(f"💼 **Rol:** {rol_formateado}")
+    empresa_usuario = str(st.session_state.get("empresa_usuario", "")).strip()
+    if rol_raw in ["3", "supervisor"] and empresa_usuario and empresa_usuario.lower() != "todas":
+        st.sidebar.write(f"🏢 **Empresa:** {empresa_usuario}")
     
     # --- 3. BOTÓN PARA SUBIR FOTO DE PERFIL (Formulario aislado) ---
     with st.sidebar.expander("📸 Cambiar foto de perfil"):

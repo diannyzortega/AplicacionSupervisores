@@ -6,7 +6,14 @@ def show_vincular():
     # ⚡ ENCAPSULAMIENTO DE LIBRERÍAS PESADAS (Optimización Global)
     # =========================================================
     import pandas as pd
-    from comercial.models import Asesor, Categoria, AsesorCategoria
+    from django.db.models import Q
+    from comercial.models import Asesor, Categoria, AsesorCategoria, UserProfile
+    from src.database.empresa import (
+        EMPRESAS_SUCURSAL,
+        empresa_tiene_rebanadoras,
+        filtrar_categorias_por_empresa,
+        obtener_empresa_usuario,
+    )
 
     # Título estático inicial rápido
     st.title("👤 Gestión Integral de Asesores Comerciales")
@@ -19,6 +26,10 @@ def show_vincular():
     if rol_limpio not in ["supervisor", "3", "admin", "1"]:
         st.warning("⚠️ Este módulo es exclusivo para perfiles de Supervisor.")
         return
+
+    emp_sesion = str(st.session_state.get("empresa_usuario", "")).strip()
+    empresa_actual = emp_sesion if emp_sesion in EMPRESAS_SUCURSAL else obtener_empresa_usuario(id_usuario_actual)
+    tiene_rebanadoras = empresa_tiene_rebanadoras(empresa_actual)
 
     pestana_asesores, pestana_registrar_nuevo, pestana_editar_maestras, pestana_editar_volumen = st.tabs([
         "📝 Lista de Asesores", 
@@ -39,6 +50,8 @@ def show_vincular():
                     'id_asesor': 'ID Ruta', 'nombre_asesor': 'Nombre del Asesor',
                     'maestra': 'Cartera Maestra', 'maestra_rebanadoras': 'Maestra Rebanadoras'
                 })
+                if not tiene_rebanadoras and 'Maestra Rebanadoras' in df_equipo.columns:
+                    df_equipo = df_equipo.drop(columns=['Maestra Rebanadoras'])
                 st.dataframe(df_equipo, use_container_width=True, hide_index=True)
             else:
                 st.info("Aún no tienes asesores vinculados a tu perfil.")
@@ -56,11 +69,15 @@ def show_vincular():
             with col2:
                 nombre_asesor = st.text_input("Nombre Completo")
                 
-            col3, col4 = st.columns(2)
-            with col3:
+            if tiene_rebanadoras:
+                col3, col4 = st.columns(2)
+                with col3:
+                    maestra_input = st.number_input("Cartera Maestra (Total Clientes)", min_value=0, step=1)
+                with col4:
+                    maestra_reb_input = st.number_input("Cartera Maestra Rebanadoras", min_value=0, step=1)
+            else:
                 maestra_input = st.number_input("Cartera Maestra (Total Clientes)", min_value=0, step=1)
-            with col4:
-                maestra_reb_input = st.number_input("Cartera Maestra Rebanadoras", min_value=0, step=1)
+                maestra_reb_input = 0
                 
             st.write("---")
             btn_registrar = st.form_submit_button("💾 Registrar Asesor", type="primary", use_container_width=True)
@@ -107,11 +124,15 @@ def show_vincular():
                     valor_maestra_reb = 0
                 
                 with st.form("form_carteras_maestras"):
-                    col1, col2 = st.columns(2)
-                    with col1:
+                    if tiene_rebanadoras:
+                        col1, col2 = st.columns(2)
+                        with col1:
+                            m_input = st.number_input("Cartera Maestra (Total Clientes)", min_value=0, step=1, value=valor_maestra)
+                        with col2:
+                            r_input = st.number_input("Cartera Maestra Rebanadoras", min_value=0, step=1, value=valor_maestra_reb)
+                    else:
                         m_input = st.number_input("Cartera Maestra (Total Clientes)", min_value=0, step=1, value=valor_maestra)
-                    with col2:
-                        r_input = st.number_input("Cartera Maestra Rebanadoras", min_value=0, step=1, value=valor_maestra_reb)
+                        r_input = 0
                     
                     if st.form_submit_button("Guardar Carteras", type="primary", use_container_width=True):
                         try:
@@ -144,7 +165,12 @@ def show_vincular():
             
             if asesor_sel_cat and mes_sel_cat:
                 id_asesor_cat = asesor_sel_cat.split(" - ")[0]
-                categorias = Categoria.objects.filter(mes=mes_sel_cat)
+                prof_sup = UserProfile.objects.filter(id_usuario=id_usuario_actual).first()
+                id_region_sup = int(prof_sup.id_region) if prof_sup else 0
+                categorias_qs = filtrar_categorias_por_empresa(Categoria.objects.filter(mes=mes_sel_cat), empresa_actual)
+                if id_region_sup != 0:
+                    categorias_qs = categorias_qs.filter(Q(id_region=0) | Q(id_region=id_region_sup))
+                categorias = categorias_qs
                 
                 if not categorias.exists():
                     st.info(f"⚠️ No hay categorías foco registradas para el mes de {mes_sel_cat}.")

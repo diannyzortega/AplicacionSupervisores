@@ -2,6 +2,7 @@
 import streamlit as st
 import pandas as pd
 from src.database.queries import cargar_tabla_cached, actualizar_tabla_excel
+from src.database.empresa import EMPRESAS_SUCURSAL, EMPRESAS_CATEGORIA
 
 def show_categorias():
     st.title("🏷️ Configuración de Categorías Foco")
@@ -58,13 +59,38 @@ def show_categorias():
             7: "Julio", 8: "Agosto", 9: "Septiembre", 10: "Octubre", 11: "Noviembre", 12: "Diciembre"
         }
         mes_defecto = meses_es[hoy.month]
-        mes_seleccionado = st.selectbox("Filtrar por Mes:", meses_filtro, index=meses_filtro.index(mes_defecto), key=f"filtro_mes_cats_{index_pestana_guardar}")
+        col_f_mes_v, col_f_emp_v = st.columns(2)
+        with col_f_mes_v:
+            mes_seleccionado = st.selectbox("Filtrar por Mes:", meses_filtro, index=meses_filtro.index(mes_defecto), key=f"filtro_mes_cats_{index_pestana_guardar}")
+        with col_f_emp_v:
+            empresa_filtro_sel = st.selectbox("Filtrar por Empresa:", ["Todas"] + EMPRESAS_SUCURSAL, key=f"filtro_emp_cats_{index_pestana_guardar}")
 
         # Filtrar categorías visibles según el rol del coordinador (id_region_usuario == 0 ve todas)
         if rol == "coordinador" and id_region_usuario != 0:
             df_filtrado = tb_categorias[tb_categorias["ID_Region"].isin([id_region_usuario, 0])].copy()
         else:
             df_filtrado = tb_categorias.copy()
+
+        if not df_filtrado.empty and "Empresa" not in df_filtrado.columns:
+            df_filtrado["Empresa"] = "Chargon"
+        elif not df_filtrado.empty:
+            df_filtrado["Empresa"] = df_filtrado["Empresa"].fillna("Chargon").replace("", "Chargon")
+
+        if empresa_filtro_sel != "Todas" and not df_filtrado.empty:
+            emp_col_norm = df_filtrado["Empresa"].astype(str).str.strip().str.lower()
+            emp_sel_norm = empresa_filtro_sel.strip().lower()
+            if emp_sel_norm == "chargon":
+                df_filtrado = df_filtrado[emp_col_norm.isin(["chargon", "todas", "", "none", "nan"])]
+            elif emp_sel_norm == "dhg":
+                df_filtrado = df_filtrado[
+                    emp_col_norm.isin(["chargon", "dhg", "todas", "", "none", "nan"])
+                    | (
+                        (emp_col_norm == "dlg")
+                        & df_filtrado["Nombre_Categoria"].astype(str).str.lower().str.contains("coca", na=False)
+                    )
+                ]
+            else:
+                df_filtrado = df_filtrado[emp_col_norm.isin([emp_sel_norm, "todas"])]
             
         if mes_seleccionado != "Todos" and "Mes" in df_filtrado.columns:
             if mes_seleccionado.lower() == mes_defecto.lower():
@@ -89,7 +115,7 @@ def show_categorias():
                 df_visual["Nombre_Region"] = "Todas"
                 
             # Seleccionar y ordenar columnas para el visor
-            columnas_orden = ["ID_Categoria", "Nombre_Categoria", "Nombre_Region", "Mes", "Tipo Medida", "Obj_Activacion", "Tipo_Obj_Activacion", "Obj_Volumen", "Obj_Profundidad"]
+            columnas_orden = ["ID_Categoria", "Nombre_Categoria", "Nombre_Region", "Empresa", "Mes", "Tipo Medida", "Obj_Activacion", "Tipo_Obj_Activacion", "Obj_Volumen", "Obj_Profundidad"]
             df_visual = df_visual[[col for col in columnas_orden if col in df_visual.columns]]
             
             # Configurar las columnas del editor de datos
@@ -99,6 +125,7 @@ def show_categorias():
                 "ID_Categoria": st.column_config.NumberColumn("ID", disabled=True),
                 "Nombre_Categoria": st.column_config.TextColumn("Nombre Categoría", required=True),
                 "Nombre_Region": st.column_config.SelectboxColumn("Región Asignada", options=opciones_reg_select, required=True, disabled=(rol == "coordinador" and id_region_usuario != 0)),
+                "Empresa": st.column_config.SelectboxColumn("Empresa", options=EMPRESAS_CATEGORIA, required=True),
                 "Mes": st.column_config.SelectboxColumn("Mes", options=["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"], required=True),
                 "Tipo Medida": st.column_config.SelectboxColumn("Tipo Medida", options=["caja", "kilo", "unidad"], required=True),
                 "Obj_Activacion": st.column_config.NumberColumn("Meta Activación", required=True),
@@ -129,6 +156,7 @@ def show_categorias():
                     prof = int(fila["Obj_Profundidad"])
                     mes_val = str(fila.get("Mes", "")).strip()
                     tipo_medida_val = str(fila.get("Tipo Medida", "unidad")).lower().strip()
+                    empresa_val = str(fila.get("Empresa", "Chargon")).strip() or "Chargon"
                     
                     # Buscar el ID de la Región
                     reg_nombre = str(fila.get("Nombre_Region", "Todas"))
@@ -156,6 +184,7 @@ def show_categorias():
                         df_maestro_actualizado.at[idx_maestro, "Obj_Profundidad"] = prof
                         df_maestro_actualizado.at[idx_maestro, "Mes"] = mes_val
                         df_maestro_actualizado.at[idx_maestro, "Tipo Medida"] = tipo_medida_val
+                        df_maestro_actualizado.at[idx_maestro, "Empresa"] = empresa_val
                 
                 # Guardar en base de datos
                 df_maestro_actualizado["ID_Region"] = df_maestro_actualizado["ID_Region"].fillna(0).astype(int)
@@ -185,16 +214,24 @@ def show_categorias():
             with col_f_medida:
                 tipo_medida = st.selectbox("Tipo de Medida:", ["caja", "kilo", "unidad"], index=2)
             if rol == "administrador" or (rol == "coordinador" and id_region_usuario == 0):
-                opciones_reg_crear = ["Todas"] + tb_regiones["Nombre_Region"].tolist() if not tb_regiones.empty else ["Todas"]
-                reg_crear_sel = st.selectbox("Región Asignada:", opciones_reg_crear, key="cat_reg_crear_admin")
-                if reg_crear_sel == "Todas" or tb_regiones.empty:
-                    id_region_sel = 0
-                else:
-                    match_reg_crear = tb_regiones[tb_regiones["Nombre_Region"] == reg_crear_sel]
-                    id_region_sel = int(match_reg_crear.iloc[0]["ID_Region"]) if not match_reg_crear.empty else 0
+                col_reg_crear, col_emp_crear = st.columns(2)
+                with col_reg_crear:
+                    opciones_reg_crear = ["Todas"] + tb_regiones["Nombre_Region"].tolist() if not tb_regiones.empty else ["Todas"]
+                    reg_crear_sel = st.selectbox("Región Asignada:", opciones_reg_crear, key="cat_reg_crear_admin")
+                    if reg_crear_sel == "Todas" or tb_regiones.empty:
+                        id_region_sel = 0
+                    else:
+                        match_reg_crear = tb_regiones[tb_regiones["Nombre_Region"] == reg_crear_sel]
+                        id_region_sel = int(match_reg_crear.iloc[0]["ID_Region"]) if not match_reg_crear.empty else 0
+                with col_emp_crear:
+                    empresa_categoria = st.selectbox("Empresa:", EMPRESAS_CATEGORIA, key="cat_emp_crear")
             else:
-                st.text_input("Región Asignada (Automática):", value=region_usuario if region_usuario else "Sin Región", disabled=True)
-                id_region_sel = id_region_usuario
+                col_reg_crear, col_emp_crear = st.columns(2)
+                with col_reg_crear:
+                    st.text_input("Región Asignada (Automática):", value=region_usuario if region_usuario else "Sin Región", disabled=True)
+                    id_region_sel = id_region_usuario
+                with col_emp_crear:
+                    empresa_categoria = st.selectbox("Empresa:", EMPRESAS_CATEGORIA, key="cat_emp_crear")
             
             st.markdown("##### 🎯 Configuración de Objetivos")
             st.markdown("**1. Objetivo de Activación** *(Flexible)*")
@@ -220,25 +257,28 @@ def show_categorias():
                 elif obj_act.strip() == "":
                     st.error("❌ Debe asignar un valor al objetivo de Activación.")
                 else:
-                    # Validar si ya existe la categoría para esta misma región
+                    # Validar si ya existe la categoría para esta misma región, mes y empresa
                     existe = False
                     if not tb_categorias.empty:
+                        emp_series = tb_categorias["Empresa"].fillna("Chargon").astype(str).str.strip().str.lower() if "Empresa" in tb_categorias.columns else pd.Series(["chargon"] * len(tb_categorias), index=tb_categorias.index)
                         if "Mes" in tb_categorias.columns:
                             duplicados = tb_categorias[
                                 (tb_categorias["Nombre_Categoria"].str.lower() == nom_categoria.lower()) & 
                                 (tb_categorias["ID_Region"] == id_region_sel) &
-                                (tb_categorias["Mes"].astype(str).str.lower() == mes_categoria.lower())
+                                (tb_categorias["Mes"].astype(str).str.lower() == mes_categoria.lower()) &
+                                (emp_series == empresa_categoria.lower())
                             ]
                         else:
                             duplicados = tb_categorias[
                                 (tb_categorias["Nombre_Categoria"].str.lower() == nom_categoria.lower()) & 
-                                (tb_categorias["ID_Region"] == id_region_sel)
+                                (tb_categorias["ID_Region"] == id_region_sel) &
+                                (emp_series == empresa_categoria.lower())
                             ]
                         if not duplicados.empty:
                             existe = True
                     
                     if existe:
-                        st.error(f"❌ Esta categoría ya se encuentra registrada para la región y mes seleccionados.")
+                        st.error(f"❌ Esta categoría ya se encuentra registrada para la región, mes y empresa seleccionados.")
                     else:
                         valor_act_limpio = obj_act.replace("%", "").strip()
                         
@@ -246,6 +286,7 @@ def show_categorias():
                             "ID_Categoria": siguiente_id_cat, 
                             "Nombre_Categoria": nom_categoria,
                             "ID_Region": id_region_sel,
+                            "Empresa": empresa_categoria,
                             "Obj_Activacion": valor_act_limpio,
                             "Tipo_Obj_Activacion": tipo_obj_act,
                             "Obj_Volumen": float(obj_vol),

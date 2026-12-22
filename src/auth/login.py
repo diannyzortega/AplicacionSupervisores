@@ -5,6 +5,7 @@ import os
 import base64
 from django.contrib.auth import authenticate
 from comercial.models import Region, Sucursal
+from src.database.empresa import normalizar_empresa
 
 def render_login():
     # 1. Centrar el contenedor del login usando las columnas
@@ -69,8 +70,10 @@ def render_login():
                                         try:
                                             sucursal_obj = Sucursal.objects.get(id_sucursal=profile.id_sucursal)
                                             st.session_state["sucursal_usuario"] = sucursal_obj.nombre_sucursal
+                                            st.session_state["empresa_usuario"] = normalizar_empresa(sucursal_obj.empresa, sucursal_obj.nombre_sucursal)
                                         except Sucursal.DoesNotExist:
                                             st.session_state["sucursal_usuario"] = ""
+                                            st.session_state["empresa_usuario"] = "Todas"
                                         
                                         st.session_state["opcion_menu_actual"] = "📊 Dashboard General"
                                         

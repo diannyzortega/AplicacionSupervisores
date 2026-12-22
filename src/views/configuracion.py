@@ -3,6 +3,7 @@ import streamlit as st
 import pandas as pd
 import plotly.express as px
 from src.database.queries import cargar_tabla_cached, actualizar_tabla_excel
+from src.database.empresa import EMPRESAS_SUCURSAL, normalizar_empresa
 
 def show_configuracion():
     st.title("⚙️ Control de Estructura Comercial")
@@ -51,16 +52,17 @@ def show_configuracion():
         with st.form("F_Suc", clear_on_submit=True):
             nom_s = st.text_input("Nombre Sucursal:")
             r_padre = st.selectbox("Región destino:", tb_regiones["Nombre_Region"].tolist() if not tb_regiones.empty else [])
+            emp_s = st.selectbox("Empresa / Unidad de Negocio:", EMPRESAS_SUCURSAL)
             
             if st.form_submit_button("Guardar Sucursal"):
                 if nom_s.strip() == "": 
                     st.error("❌ El nombre de la sucursal no puede estar vacío.")
                 else:
                     id_r_sel = tb_regiones[tb_regiones["Nombre_Region"] == r_padre].iloc[0]["ID_Region"]
-                    nueva_suc_df = pd.DataFrame([{"ID_Sucursal": siguiente_id_sucursal, "Nombre_Sucursal": nom_s.strip(), "ID_Region": id_r_sel}])
+                    nueva_suc_df = pd.DataFrame([{"ID_Sucursal": siguiente_id_sucursal, "Nombre_Sucursal": nom_s.strip(), "ID_Region": id_r_sel, "Empresa": emp_s}])
                     
                     # Guardamos estados antes de actualizar (actualizar_tabla_excel hace rerun)
-                    msg = f"🏢 ¡Excelente! Sucursal '{nom_s.strip()}' registrada correctamente."
+                    msg = f"🏢 ¡Excelente! Sucursal '{nom_s.strip()}' ({emp_s}) registrada correctamente."
                     st.session_state["mensaje_exito"] = msg
                     st.session_state["pestaña_activa"] = 0
                     st.toast(msg, icon="🏢")
@@ -83,6 +85,7 @@ def show_configuracion():
             tipo_p = st.selectbox("Cargo:", ["Coordinador Regional", "Supervisor de Sucursal"])
             reg_asig = st.selectbox("Región Asignada:", ["Todas"] + tb_regiones["Nombre_Region"].tolist() if not tb_regiones.empty else ["Todas"])
             suc_asig = st.selectbox("Sucursal Asignada (Solo Supervisores):", tb_sucursales_completa["Nombre_Sucursal"].tolist() if not tb_sucursales_completa.empty else [])
+            st.caption("ℹ️ Los supervisores heredan automáticamente la Empresa (Chargon, DLG o DHG) configurada en su Sucursal.")
             
             if st.form_submit_button("Registrar Usuario"):
                 if tipo_p == "Supervisor de Sucursal":
@@ -171,17 +174,33 @@ def show_configuracion():
         sub_tabs = st.tabs(["🏢 Sucursales Registradas", "👤 Usuarios del Sistema", "🏃 Asesores por Supervisor"])
         
         with sub_tabs[0]:
-            df_suc_visualizacion = tb_sucursales_completa[["ID_Sucursal", "Nombre_Sucursal", "Nombre_Region"]].copy() if not tb_sucursales_completa.empty else pd.DataFrame()
+            if not tb_sucursales_completa.empty:
+                df_suc_visualizacion = tb_sucursales_completa.copy()
+                if "Empresa" not in df_suc_visualizacion.columns:
+                    df_suc_visualizacion["Empresa"] = df_suc_visualizacion["Nombre_Sucursal"].apply(lambda x: normalizar_empresa("", x))
+                else:
+                    df_suc_visualizacion["Empresa"] = df_suc_visualizacion.apply(
+                        lambda r: normalizar_empresa(r.get("Empresa", ""), r.get("Nombre_Sucursal", "")), axis=1
+                    )
+                df_suc_visualizacion = df_suc_visualizacion[["ID_Sucursal", "Nombre_Sucursal", "Nombre_Region", "Empresa"]].copy()
+            else:
+                df_suc_visualizacion = pd.DataFrame()
             edicion_suc_visual = st.data_editor(
                 df_suc_visualizacion, use_container_width=True, hide_index=True, key="editor_suc",
-                column_config={"Nombre_Region": st.column_config.SelectboxColumn("Región", options=tb_regiones["Nombre_Region"].tolist(), required=True)}
+                column_config={
+                    "Nombre_Region": st.column_config.SelectboxColumn("Región", options=tb_regiones["Nombre_Region"].tolist(), required=True),
+                    "Empresa": st.column_config.SelectboxColumn("Empresa", options=EMPRESAS_SUCURSAL, required=True),
+                }
             )
             if st.button("💾 Guardar Cambios en Sucursales"):
                 maestro_regiones = cargar_tabla_cached("T_Regiones")
                 maestro_usuarios_db = cargar_tabla_cached("T_Usuarios")
-                df_final_sucursales = edicion_suc_visual.merge(maestro_regiones, on="Nombre_Region", how="left")[["ID_Sucursal", "Nombre_Sucursal", "ID_Region"]]
+                df_final_sucursales = edicion_suc_visual.merge(maestro_regiones, on="Nombre_Region", how="left")[["ID_Sucursal", "Nombre_Sucursal", "ID_Region", "Empresa"]]
                 df_final_sucursales["ID_Region"] = df_final_sucursales["ID_Region"].fillna(0).astype(int)
                 df_final_sucursales["ID_Sucursal"] = df_final_sucursales["ID_Sucursal"].astype(int)
+                df_final_sucursales["Empresa"] = df_final_sucursales.apply(
+                    lambda r: normalizar_empresa(r.get("Empresa", ""), r.get("Nombre_Sucursal", "")), axis=1
+                )
                 
                 mapeo_suc_a_region_nueva = dict(zip(df_final_sucursales["ID_Sucursal"], df_final_sucursales["ID_Region"]))
                 df_usuarios_actualizar = maestro_usuarios_db.copy()
@@ -195,8 +214,9 @@ def show_configuracion():
                 
                 st.session_state["mensaje_exito"] = "🏢 ¡Cambios en Sucursales aplicados con éxito!"
                 st.session_state["pestaña_activa"] = 3
-                actualizar_tabla_excel(df_final_sucursales, "T_Sucursales")
+                actualizar_tabla_excel(df_final_sucursales, "T_Sucursales", rerun=False)
                 actualizar_tabla_excel(df_usuarios_actualizar, "T_Usuarios")
+                st.rerun()
 
                 
         with sub_tabs[1]:

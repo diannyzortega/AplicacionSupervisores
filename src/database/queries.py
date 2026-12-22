@@ -34,7 +34,7 @@ COLUMN_MAPPING = {
         'kilos_reales': 'Kilos_Reales', 'monto_cobrado_real': 'Monto_Cobrado_Real', 
         'clientes_activados': 'Clientes_Activados', 'clientes_apertura_nuevos': 'Clientes_Apertura_Nuevos', 
         'clts_visita_con_pop': 'Clts_Visita_Con_POP', 'clts_con_1_sku': 'Clts_Con_1_SKU', 
-        'clts_con_2_sku': 'Clts_Con_2_SKU', 'clts_con_mas_3_sku': 'Clts_Con_Mas_3_SKU', 
+        'clts_con_2_sku': 'Clts_Con_2_SKU', 'clts_con_mas_3_sku': 'Clts_Con_Mas_3_SKU', 'clts_con_4_sku': 'Clts_Con_4_SKU', 
         'cumplio_pasos_visita': 'Cumplio_Pasos_Visita', 'usa_catalogo': 'Usa_Catalogo', 
         'calidad_atencion': 'Calidad_Atencion', 'audito_jamon': 'Audito_Jamon', 
         'obs_jamon_concurso': 'Obs_Jamon_Concurso', 'audito_queso': 'Audito_Queso', 
@@ -43,10 +43,10 @@ COLUMN_MAPPING = {
     },
     "T_Regiones": {'id_region': 'ID_Region', 'nombre_region': 'Nombre_Region'},
     "T_Rol": {'id_rol': 'ID_Rol', 'nombre_rol': 'Nombre_Rol'},
-    "T_Sucursales": {'id_sucursal': 'ID_Sucursal', 'nombre_sucursal': 'Nombre_Sucursal', 'id_region': 'ID_Region'},
+    "T_Sucursales": {'id_sucursal': 'ID_Sucursal', 'nombre_sucursal': 'Nombre_Sucursal', 'id_region': 'ID_Region', 'empresa': 'Empresa'},
     "T_Usuarios": {'id_usuario': 'ID_Usuario', 'nombre': 'Nombre', 'id_rol': 'ID_Rol', 'id_region': 'ID_Region', 'id_sucursal': 'ID_Sucursal'},
     "T_Asesores": {'id_asesor': 'ID_Asesor', 'nombre_asesor': 'Nombre_Asesor', 'id_usuario': 'ID_Usuario', 'maestra': 'Maestra', 'maestra_rebanadoras': 'Maestra_Rebanadoras'},
-    "T_Categorias": {'id_categoria': 'ID_Categoria', 'nombre_categoria': 'Nombre_Categoria', 'id_region': 'ID_Region', 'obj_activacion': 'Obj_Activacion', 'tipo_obj_activacion': 'Tipo_Obj_Activacion', 'obj_volumen': 'Obj_Volumen', 'obj_profundidad': 'Obj_Profundidad', 'mes': 'Mes', 'tipo_medida': 'Tipo Medida'},
+    "T_Categorias": {'id_categoria': 'ID_Categoria', 'nombre_categoria': 'Nombre_Categoria', 'id_region': 'ID_Region', 'empresa': 'Empresa', 'obj_activacion': 'Obj_Activacion', 'tipo_obj_activacion': 'Tipo_Obj_Activacion', 'obj_volumen': 'Obj_Volumen', 'obj_profundidad': 'Obj_Profundidad', 'mes': 'Mes', 'tipo_medida': 'Tipo Medida'},
     "T_Asesor_Categorias": {'id_asesor': 'ID_Asesor', 'id_categoria': 'ID_Categoria', 'obj_volumen': 'Obj_Volumen'},
     "T_Registro_Diario": {'fecha': 'Fecha', 'id_asesor': 'ID_Asesor', 'id_categoria': 'ID_Categoria', 'act_dia': 'Act_Dia', 'vol_dia': 'Vol_Dia', 'prof_dia': 'Prof_Dia'}
 }

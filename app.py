@@ -52,6 +52,9 @@ if "region_usuario" not in st.session_state:
 if "sucursal_usuario" not in st.session_state:
     st.session_state["sucursal_usuario"] = ""
 
+if "empresa_usuario" not in st.session_state:
+    st.session_state["empresa_usuario"] = "Chargon"
+
 if "opcion_menu_actual" not in st.session_state:
     st.session_state["opcion_menu_actual"] = "📊 Dashboard General"
 

@@ -28,9 +28,15 @@ class Rol(models.Model):
         return self.nombre_rol
 
 class Sucursal(models.Model):
+    EMPRESA_CHOICES = [
+        ('Chargon', 'Chargon'),
+        ('DLG', 'DLG'),
+        ('DHG', 'DHG'),
+    ]
     id_sucursal = models.IntegerField(unique=True)
     nombre_sucursal = models.CharField(max_length=100)
     id_region = models.IntegerField()
+    empresa = models.CharField(max_length=20, choices=EMPRESA_CHOICES, default='Chargon')
 
     def __str__(self):
         return self.nombre_sucursal
@@ -46,9 +52,16 @@ class Asesor(models.Model):
         return self.nombre_asesor
 
 class Categoria(models.Model):
+    EMPRESA_CHOICES = [
+        ('Chargon', 'Chargon'),
+        ('DLG', 'DLG'),
+        ('DHG', 'DHG'),
+        ('Todas', 'Todas'),
+    ]
     id_categoria = models.IntegerField(primary_key=True)
     nombre_categoria = models.CharField(max_length=100)
     id_region = models.IntegerField(default=0)
+    empresa = models.CharField(max_length=20, choices=EMPRESA_CHOICES, default='Chargon')
     obj_activacion = models.IntegerField(default=0)
     tipo_obj_activacion = models.CharField(max_length=50, default='Porcentaje')
     obj_volumen = models.IntegerField(default=0)
@@ -122,6 +135,7 @@ class ResultadosTarde(models.Model):
     clts_con_1_sku = models.FloatField(default=0.0)
     clts_con_2_sku = models.FloatField(default=0.0)
     clts_con_mas_3_sku = models.FloatField(default=0.0)
+    clts_con_4_sku = models.FloatField(default=0.0)
     cumplio_pasos_visita = models.CharField(max_length=100, blank=True, null=True, default='')
     usa_catalogo = models.CharField(max_length=100, blank=True, null=True, default='')
     calidad_atencion = models.CharField(max_length=100, blank=True, null=True, default='')

@@ -10,6 +10,11 @@ def show_historial():
 
     # 1. Mapeo de rol, región y supervisores
     from comercial.models import UserProfile
+    from src.database.empresa import (
+        filtrar_categorias_por_empresa,
+        mapa_id_sucursal_a_empresa,
+        obtener_empresa_usuario,
+    )
     rol_actual = str(st.session_state.get("rol_actual", "")).lower().strip()
     id_usuario_actual = st.session_state.get("id_usuario_actual", None)
 
@@ -36,9 +41,21 @@ def show_historial():
         asesores_qs = Asesor.objects.filter(id_usuario=id_usuario_actual)
 
     # Renderizar filtros en columnas
-    # Si es Admin o Coordinador, mostramos filtro de supervisor arriba
+    # Si es Admin o Coordinador, mostramos filtro de empresa y supervisor arriba
+    empresa_filtro_hist = "Todas"
     if rol_actual in ["admin", "1", "coordinador", "2"]:
-        col_sup, col_agrupar_sub, col_periodo_sel = st.columns(3)
+        mapa_suc_emp = mapa_id_sucursal_a_empresa()
+        sups_lista = list(sups_qs)
+        empresas_disp = ["Todas"] + sorted({mapa_suc_emp.get(int(s.id_sucursal), "Chargon") for s in sups_lista})
+
+        col_emp, col_sup, col_agrupar_sub, col_periodo_sel = st.columns(4)
+        with col_emp:
+            empresa_filtro_hist = st.selectbox("Filtrar por Empresa:", empresas_disp, key="sb_emp_hist")
+        if empresa_filtro_hist != "Todas":
+            ids_sups_emp = [s.id_usuario for s in sups_lista if mapa_suc_emp.get(int(s.id_sucursal), "Chargon") == empresa_filtro_hist]
+            sups_qs = sups_qs.filter(id_usuario__in=ids_sups_emp)
+            asesores_qs = asesores_qs.filter(id_usuario__in=ids_sups_emp)
+
         with col_sup:
             opciones_sups = ["Todos"] + [f"{s.id_usuario} - {s.nombre}" for s in sups_qs]
             sup_sel = st.selectbox("Filtrar por Supervisor:", opciones_sups)
@@ -59,7 +76,13 @@ def show_historial():
     col_asesor, col_cat = st.columns(2)
     
     asesores_dict = {a.id_asesor: a.nombre_asesor for a in asesores_qs}
-    categorias_dict = {c.id_categoria: c.nombre_categoria for c in Categoria.objects.all()}
+    cats_qs = Categoria.objects.all()
+    if rol_actual not in ["admin", "1", "coordinador", "2"]:
+        empresa_sup = obtener_empresa_usuario(id_usuario_actual)
+        cats_qs = filtrar_categorias_por_empresa(cats_qs, empresa_sup)
+    elif empresa_filtro_hist != "Todas":
+        cats_qs = filtrar_categorias_por_empresa(cats_qs, empresa_filtro_hist)
+    categorias_dict = {c.id_categoria: c.nombre_categoria for c in cats_qs}
 
     with col_asesor:
         opciones_asesor = ["Todos"] + [f"{k} - {v}" for k, v in asesores_dict.items()]

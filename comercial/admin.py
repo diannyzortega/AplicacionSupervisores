@@ -21,7 +21,8 @@ class RolAdmin(admin.ModelAdmin):
 
 @admin.register(Sucursal)
 class SucursalAdmin(admin.ModelAdmin):
-    list_display = ('id_sucursal', 'nombre_sucursal', 'id_region')
+    list_display = ('id_sucursal', 'nombre_sucursal', 'id_region', 'empresa')
+    list_filter = ('empresa', 'id_region')
     search_fields = ('nombre_sucursal',)
 
 @admin.register(Asesor)
@@ -31,7 +32,8 @@ class AsesorAdmin(admin.ModelAdmin):
 
 @admin.register(Categoria)
 class CategoriaAdmin(admin.ModelAdmin):
-    list_display = ('id_categoria', 'nombre_categoria', 'mes', 'tipo_medida', 'obj_activacion', 'tipo_obj_activacion', 'obj_volumen', 'obj_profundidad')
+    list_display = ('id_categoria', 'nombre_categoria', 'empresa', 'mes', 'tipo_medida', 'obj_activacion', 'tipo_obj_activacion', 'obj_volumen', 'obj_profundidad')
+    list_filter = ('empresa', 'mes')
     search_fields = ('nombre_categoria',)
 
 @admin.register(AsesorCategoria)

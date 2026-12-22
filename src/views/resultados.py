@@ -4,6 +4,12 @@ import pandas as pd
 import plotly.express as px
 from datetime import datetime
 from src.database.queries import cargar_tabla_cached, actualizar_tabla_excel
+from src.database.empresa import (
+    empresa_tiene_concursos,
+    mapear_empresa_en_df,
+    obtener_empresa_sucursal,
+    obtener_sku_campos_empresa,
+)
 
 def show_resultados():
     # Título estático inicial rápido
@@ -26,6 +32,7 @@ def show_resultados():
             if df_historico_cierres.empty:
                 st.info("No hay cierres de resultados guardados en la base de datos.")
             else:
+                tb_sucursales = cargar_tabla_cached("T_Sucursales")
                 region_perfil = str(st.session_state.get("region_usuario", "")).strip()
                 if rol == "coordinador":
                     if region_perfil != "":
@@ -36,6 +43,8 @@ def show_resultados():
                         df_filtrado_cierres = df_historico_cierres.copy()
                 else:
                     df_filtrado_cierres = df_historico_cierres.copy()
+
+                df_filtrado_cierres = mapear_empresa_en_df(df_filtrado_cierres, tb_sucursales, col_sucursal="Sucursal")
                     
                 # --- BLOQUE DE FILTROS SUPERIORES INTERACTIVOS ---
                 with st.container(border=True):
@@ -49,6 +58,11 @@ def show_resultados():
                             reg_sel_c = st.selectbox("Filtrar por Región:", regiones_disp_c, key="sb_reg_cierre")
                             if reg_sel_c != "Todas":
                                 df_filtrado_cierres = df_filtrado_cierres[df_filtrado_cierres["Región"] == reg_sel_c]
+
+                        empresas_disp_c = ["Todas"] + sorted(df_filtrado_cierres["Empresa"].dropna().unique().tolist())
+                        emp_sel_c = st.selectbox("Filtrar por Empresa:", empresas_disp_c, key="sb_emp_cierre")
+                        if emp_sel_c != "Todas":
+                            df_filtrado_cierres = df_filtrado_cierres[df_filtrado_cierres["Empresa"] == emp_sel_c]
                         
                         sucursales_disp_c = ["Todas"] + list(df_filtrado_cierres["Sucursal"].dropna().unique())
                         suc_sel_c = st.selectbox("Filtrar por Sucursal:", sucursales_disp_c, key="sb_suc_cierre")
@@ -309,6 +323,9 @@ def show_resultados():
             suc_selec = st.session_state["sucursal_usuario"]
             region_nombre = st.session_state["region_usuario"]
             supervisor_nombre = st.session_state["usuario_actual"]
+            empresa_actual = obtener_empresa_sucursal(nombre_sucursal=suc_selec) if suc_selec else st.session_state.get("empresa_usuario", "Chargon")
+            tiene_concursos = empresa_tiene_concursos(empresa_actual)
+            sku_campos_empresa = obtener_sku_campos_empresa(empresa_actual)
             
             fecha_cierre = st.date_input("Seleccione la fecha del día que está evaluando:", value=datetime.now().date(), key="fecha_cierre_val")
             
@@ -384,6 +401,7 @@ def show_resultados():
                 def_1sku = float(datos_cierre_guardado.get("Clts_Con_1_SKU", 0.0)) if (modo_edicion_cierre and pd.notna(datos_cierre_guardado.get("Clts_Con_1_SKU"))) else 0.0
                 def_2sku = float(datos_cierre_guardado.get("Clts_Con_2_SKU", 0.0)) if (modo_edicion_cierre and pd.notna(datos_cierre_guardado.get("Clts_Con_2_SKU"))) else 0.0
                 def_3sku = float(datos_cierre_guardado.get("Clts_Con_Mas_3_SKU", 0.0)) if (modo_edicion_cierre and pd.notna(datos_cierre_guardado.get("Clts_Con_Mas_3_SKU"))) else 0.0
+                def_4sku = float(datos_cierre_guardado.get("Clts_Con_4_SKU", 0.0)) if (modo_edicion_cierre and pd.notna(datos_cierre_guardado.get("Clts_Con_4_SKU"))) else 0.0
                 
                 def_pasos = datos_cierre_guardado.get("Cumplio_Pasos_Visita", "Sí") if modo_edicion_cierre else "Sí"
                 def_catalogo = datos_cierre_guardado.get("Usa_Catalogo", "Sí") if modo_edicion_cierre else "Sí"
@@ -396,7 +414,7 @@ def show_resultados():
 
                 cajas_reales, kilos_reales, monto_cobrado = 0, 0.0, 0.0
                 clientes_activados, clientes_apertura, c_pop = 0, 0, 0
-                c_1sku, c_2sku, c_3sku = 0, 0, 0
+                c_1sku, c_2sku, c_3sku, c_4sku = 0.0, 0.0, 0.0, 0.0
                 cumple_pasos, usa_catalogo, calidad_atencion = "N/A", "N/A", "N/A"
                 obs_jamon, obs_queso = "", ""
 
@@ -442,9 +460,26 @@ def show_resultados():
                         
                         with col_aud1:
                             st.write("**🛒 4. Penetración de SKU (Profundidad)**")
-                            c_1sku = st.number_input("¿Promedio de SKUs activados en Lucha?", min_value=0.0, step=0.1, format="%.2f", value=def_1sku, key=f"sku1_{sufijo_tarde}")
-                            c_2sku = st.number_input("¿Promedio de SKUs activados en Mortadela?", min_value=0.0, step=0.1, format="%.2f", value=def_2sku, key=f"sku2_{sufijo_tarde}")
-                            c_3sku = st.number_input("¿Promedio de SKUs activados en Queso?", min_value=0.0, step=0.1, format="%.2f", value=def_3sku, key=f"sku3_{sufijo_tarde}")
+                            defaults_sku = {
+                                "Clts_Con_1_SKU": def_1sku,
+                                "Clts_Con_2_SKU": def_2sku,
+                                "Clts_Con_Mas_3_SKU": def_3sku,
+                                "Clts_Con_4_SKU": def_4sku,
+                            }
+                            valores_sku = {k: 0.0 for k in defaults_sku}
+                            for idx_sku, (col_sku, label_sku) in enumerate(sku_campos_empresa, start=1):
+                                valores_sku[col_sku] = st.number_input(
+                                    label_sku,
+                                    min_value=0.0,
+                                    step=0.1,
+                                    format="%.2f",
+                                    value=defaults_sku[col_sku],
+                                    key=f"sku{idx_sku}_{sufijo_tarde}",
+                                )
+                            c_1sku = valores_sku["Clts_Con_1_SKU"]
+                            c_2sku = valores_sku["Clts_Con_2_SKU"]
+                            c_3sku = valores_sku["Clts_Con_Mas_3_SKU"]
+                            c_4sku = valores_sku["Clts_Con_4_SKU"]
 
                         with col_aud2:
                             st.write("**🖼️ 5. Auditoría de Trade Marketing (POP)**")
@@ -462,7 +497,7 @@ def show_resultados():
                                 cumple_pasos, usa_catalogo, calidad_atencion = "N/A", "N/A", "N/A"
                                 st.info("ℹ️ Parámetros de asesor omitidos: Jornada individual sin supervisión de personal.")
 
-                    if plan_audito_jamon or plan_audito_queso:
+                    if tiene_concursos and (plan_audito_jamon or plan_audito_queso):
                         st.markdown("#### 🏆 7. Resultados de Auditoría de Concursos")
                         with st.container(border=True):
                             st.info("📝 Redacta las novedades, marcas, stock o precios detectados en la calle:")
@@ -497,10 +532,10 @@ def show_resultados():
                             "Meta_Cajas_Matutina": meta_cajas, "Meta_Kilos_Matutina": meta_kilos, "Meta_Cobranza_Matutina": meta_cobranza,
                             "Cajas_Reales": int(cajas_reales), "Kilos_Reales": float(kilos_reales), "Monto_Cobrado_Real": float(monto_cobrado), 
                             "Clientes_Activados": int(clientes_activados), "Clientes_Apertura_Nuevos": int(clientes_apertura), 
-                            "Clts_Visita_Con_POP": int(c_pop), "Clts_Con_1_SKU": float(c_1sku), "Clts_Con_2_SKU": float(c_2sku), "Clts_Con_Mas_3_SKU": float(c_3sku),
+                            "Clts_Visita_Con_POP": int(c_pop), "Clts_Con_1_SKU": float(c_1sku), "Clts_Con_2_SKU": float(c_2sku), "Clts_Con_Mas_3_SKU": float(c_3sku), "Clts_Con_4_SKU": float(c_4sku),
                             "Cumplio_Pasos_Visita": cumple_pasos, "Usa_Catalogo": usa_catalogo, "Calidad_Atencion": calidad_atencion, 
-                            "Audito_Jamon": "Sí" if plan_audito_jamon else "No", "Obs_Jamon_Concurso": str(obs_jamon),
-                            "Audito_Queso": "Sí" if plan_audito_queso else "No", "Obs_Queso_Concurso": str(obs_queso),
+                            "Audito_Jamon": "Sí" if (tiene_concursos and plan_audito_jamon) else "No", "Obs_Jamon_Concurso": str(obs_jamon) if tiene_concursos else "",
+                            "Audito_Queso": "Sí" if (tiene_concursos and plan_audito_queso) else "No", "Obs_Queso_Concurso": str(obs_queso) if tiene_concursos else "",
                             "Cumplimiento_Plan": cumplio_plan, "Novedades_Market": novedades
                         }
                         
