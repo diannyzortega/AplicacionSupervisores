@@ -29,19 +29,27 @@ def show_dashboard():
     # 🛡️ FILTRADO ANTES DEL MERGE (Pre-Hardening de Seguridad)
     # =========================================================
     # Si es supervisor, limpiamos sus datos antes de cruzarlos para evitar fugas por cruce de tablas
+    sucursal_usuario = str(st.session_state.get("sucursal_usuario", "")).strip()
     if es_supervisor and not df_tarde.empty:
         df_tarde["Supervisor_Clean"] = df_tarde["Supervisor"].astype(str).str.strip().str.lower()
         df_tarde = df_tarde[df_tarde["Supervisor_Clean"] == usuario_conectado.lower()].copy()
+        if sucursal_usuario and "Sucursal" in df_tarde.columns:
+            df_tarde = df_tarde[df_tarde["Sucursal"].astype(str).str.strip().str.lower() == sucursal_usuario.lower()].copy()
         df_tarde = df_tarde.drop(columns=["Supervisor_Clean"])
 
     if es_supervisor and not df_mañana.empty:
         df_mañana["Supervisor_Clean"] = df_mañana["Supervisor"].astype(str).str.strip().str.lower()
         df_mañana = df_mañana[df_mañana["Supervisor_Clean"] == usuario_conectado.lower()].copy()
+        if sucursal_usuario and "Sucursal" in df_mañana.columns:
+            df_mañana = df_mañana[df_mañana["Sucursal"].astype(str).str.strip().str.lower() == sucursal_usuario.lower()].copy()
         df_mañana = df_mañana.drop(columns=["Supervisor_Clean"])
 
     # Procesamiento y Cruce Seguro
     if not df_tarde.empty and not df_mañana.empty:
-        df_mañana_join = df_mañana[["Fecha", "Supervisor", "Asesor", "Modalidad", "Acompañamiento", "Zona", "Objetivo_Principal"]].copy()
+        cols_join = ["Fecha", "Supervisor", "Asesor", "Modalidad", "Acompañamiento", "Zona", "Objetivo_Principal"]
+        if "Sucursal" in df_mañana.columns:
+            cols_join.append("Sucursal")
+        df_mañana_join = df_mañana[[c for c in cols_join if c in df_mañana.columns]].copy()
         df_mañana_join = df_mañana_join.rename(columns={"Fecha": "Fecha_Cierre"})
         
         # Limpieza estricta de llaves de cruce
@@ -49,8 +57,15 @@ def show_dashboard():
         df_mañana_join["Fecha_Cierre"] = df_mañana_join["Fecha_Cierre"].astype(str).str.strip()
         df_tarde["Supervisor"] = df_tarde["Supervisor"].astype(str).str.strip()
         df_mañana_join["Supervisor"] = df_mañana_join["Supervisor"].astype(str).str.strip()
+        if "Sucursal" in df_tarde.columns and "Sucursal" in df_mañana_join.columns:
+            df_tarde["Sucursal"] = df_tarde["Sucursal"].astype(str).str.strip()
+            df_mañana_join["Sucursal"] = df_mañana_join["Sucursal"].astype(str).str.strip()
+            merge_keys = ["Fecha_Cierre", "Supervisor", "Sucursal"]
+        else:
+            merge_keys = ["Fecha_Cierre", "Supervisor"]
         
-        df_tarde_completo = df_tarde.merge(df_mañana_join, on=["Fecha_Cierre", "Supervisor"], how="left")
+        df_mañana_join = df_mañana_join.drop_duplicates(subset=merge_keys)
+        df_tarde_completo = df_tarde.merge(df_mañana_join, on=merge_keys, how="left")
     else:
         df_tarde_completo = df_tarde.copy()
         

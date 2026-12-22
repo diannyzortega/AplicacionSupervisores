@@ -5,7 +5,7 @@ import os
 import base64
 from django.contrib.auth import authenticate
 from comercial.models import Region, Sucursal
-from src.database.empresa import normalizar_empresa
+from src.database.empresa import obtener_sucursales_usuario
 
 def render_login():
     # 1. Centrar el contenedor del login usando las columnas
@@ -60,18 +60,24 @@ def render_login():
                                         st.session_state["id_usuario_actual"] = profile.id_usuario
                                         st.session_state["rol_actual"] = str(profile.id_rol).lower().strip()
                                         
-                                        # Buscar nombres de región y sucursal
+                                        # Buscar nombres de región y sucursales (soporta multi-sucursal)
                                         try:
                                             region_obj = Region.objects.get(id_region=profile.id_region)
                                             st.session_state["region_usuario"] = region_obj.nombre_region
                                         except Region.DoesNotExist:
                                             st.session_state["region_usuario"] = ""
                                             
-                                        try:
-                                            sucursal_obj = Sucursal.objects.get(id_sucursal=profile.id_sucursal)
-                                            st.session_state["sucursal_usuario"] = sucursal_obj.nombre_sucursal
-                                            st.session_state["empresa_usuario"] = normalizar_empresa(sucursal_obj.empresa, sucursal_obj.nombre_sucursal)
-                                        except Sucursal.DoesNotExist:
+                                        sucs_user = obtener_sucursales_usuario(profile.id_usuario)
+                                        st.session_state["sucursales_asignadas"] = sucs_user
+                                        if sucs_user:
+                                            suc_0 = sucs_user[0]
+                                            st.session_state["id_sucursal_actual"] = suc_0["id_sucursal"]
+                                            st.session_state["sucursal_usuario"] = suc_0["nombre_sucursal"]
+                                            st.session_state["empresa_usuario"] = suc_0["empresa"]
+                                            if suc_0["nombre_region"]:
+                                                st.session_state["region_usuario"] = suc_0["nombre_region"]
+                                        else:
+                                            st.session_state["id_sucursal_actual"] = 0
                                             st.session_state["sucursal_usuario"] = ""
                                             st.session_state["empresa_usuario"] = "Todas"
                                         

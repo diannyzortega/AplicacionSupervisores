@@ -7,10 +7,11 @@ def show_vincular():
     # =========================================================
     import pandas as pd
     from django.db.models import Q
-    from comercial.models import Asesor, Categoria, AsesorCategoria, UserProfile
+    from comercial.models import Asesor, Categoria, AsesorCategoria, Sucursal, UserProfile
     from src.database.empresa import (
         EMPRESAS_SUCURSAL,
         empresa_tiene_rebanadoras,
+        filtrar_asesores_por_sucursal,
         filtrar_categorias_por_empresa,
         obtener_empresa_usuario,
     )
@@ -30,6 +31,13 @@ def show_vincular():
     emp_sesion = str(st.session_state.get("empresa_usuario", "")).strip()
     empresa_actual = emp_sesion if emp_sesion in EMPRESAS_SUCURSAL else obtener_empresa_usuario(id_usuario_actual)
     tiene_rebanadoras = empresa_tiene_rebanadoras(empresa_actual)
+    id_sucursal_actual = st.session_state.get("id_sucursal_actual", 0)
+    if not id_sucursal_actual and id_usuario_actual:
+        prof_tmp = UserProfile.objects.filter(id_usuario=id_usuario_actual).first()
+        id_sucursal_actual = int(prof_tmp.id_sucursal) if prof_tmp and prof_tmp.id_sucursal else 0
+    sucursal_usuario = str(st.session_state.get("sucursal_usuario", "")).strip()
+    if sucursal_usuario:
+        st.info(f"📍 **Sucursal Activa:** {sucursal_usuario} | 🏢 **Empresa:** {empresa_actual}")
 
     pestana_asesores, pestana_registrar_nuevo, pestana_editar_maestras, pestana_editar_volumen = st.tabs([
         "📝 Lista de Asesores", 
@@ -43,7 +51,11 @@ def show_vincular():
     # =========================================================================
     with pestana_asesores:
             st.markdown("#### 👥 Asesores en tu equipo actualmente")
-            asesores_equipo = Asesor.objects.filter(id_usuario=id_usuario_actual)
+            asesores_equipo = filtrar_asesores_por_sucursal(
+                Asesor.objects.filter(id_usuario=id_usuario_actual),
+                id_usuario_actual,
+                id_sucursal_actual,
+            )
             if asesores_equipo.exists():
                 df_equipo = pd.DataFrame.from_records(asesores_equipo.values('id_asesor', 'nombre_asesor', 'maestra', 'maestra_rebanadoras'))
                 df_equipo = df_equipo.rename(columns={
@@ -94,6 +106,7 @@ def show_vincular():
                             id_asesor=id_asesor_nuevo,
                             nombre_asesor=nombre_asesor.strip(),
                             id_usuario=id_usuario_actual,
+                            id_sucursal=int(id_sucursal_actual) if id_sucursal_actual else None,
                             maestra=str(maestra_input),
                             maestra_rebanadoras=str(maestra_reb_input)
                         )
@@ -165,8 +178,14 @@ def show_vincular():
             
             if asesor_sel_cat and mes_sel_cat:
                 id_asesor_cat = asesor_sel_cat.split(" - ")[0]
-                prof_sup = UserProfile.objects.filter(id_usuario=id_usuario_actual).first()
-                id_region_sup = int(prof_sup.id_region) if prof_sup else 0
+                id_region_sup = 0
+                if id_sucursal_actual:
+                    suc_act_obj = Sucursal.objects.filter(id_sucursal=int(id_sucursal_actual)).first()
+                    if suc_act_obj is not None:
+                        id_region_sup = int(suc_act_obj.id_region or 0)
+                if id_region_sup == 0:
+                    prof_sup = UserProfile.objects.filter(id_usuario=id_usuario_actual).first()
+                    id_region_sup = int(prof_sup.id_region) if prof_sup else 0
                 categorias_qs = filtrar_categorias_por_empresa(Categoria.objects.filter(mes=mes_sel_cat), empresa_actual)
                 if id_region_sup != 0:
                     categorias_qs = categorias_qs.filter(Q(id_region=0) | Q(id_region=id_region_sup))

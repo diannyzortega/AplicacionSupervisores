@@ -9,6 +9,7 @@ class UserProfile(models.Model):
     id_rol = models.IntegerField()
     id_region = models.IntegerField()
     id_sucursal = models.IntegerField()
+    sucursales_extra = models.CharField(max_length=255, blank=True, default='')
 
     def __str__(self):
         return f"{self.nombre} ({self.user.username})"
@@ -45,6 +46,7 @@ class Asesor(models.Model):
     id_asesor = models.CharField(max_length=100, primary_key=True)
     nombre_asesor = models.CharField(max_length=150)
     id_usuario = models.IntegerField(null=True, blank=True)
+    id_sucursal = models.IntegerField(null=True, blank=True, default=None)
     maestra = models.CharField(max_length=100, blank=True, null=True, default='')
     maestra_rebanadoras = models.CharField(max_length=100, blank=True, null=True, default='')
 
@@ -93,7 +95,7 @@ class SeguimientoDiario(models.Model):
 
 class PlanificacionSemanal(models.Model):
     class Meta:
-        unique_together = (('fecha', 'supervisor'),)
+        unique_together = (('fecha', 'supervisor', 'sucursal'),)
     fecha = models.DateField()
     supervisor = models.CharField(max_length=100)
     region = models.CharField(max_length=100)

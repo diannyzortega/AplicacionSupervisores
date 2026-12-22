@@ -84,6 +84,8 @@ def show_resultados():
                 df_mañana_cruzar = cargar_tabla_cached("Planificacion_Semanal")
                 if not df_mañana_cruzar.empty:
                     columnas_a_buscar = ["Fecha", "Supervisor"]
+                    if "Sucursal" in df_mañana_cruzar.columns:
+                        columnas_a_buscar.append("Sucursal")
                     
                     if "Asesor" in df_mañana_cruzar.columns: 
                         columnas_a_buscar.append("Asesor")
@@ -112,10 +114,16 @@ def show_resultados():
                     df_mañana_join["Fecha_Cierre"] = df_mañana_join["Fecha_Cierre"].astype(str).str.strip()
                     df_filtrado_cierres["Supervisor"] = df_filtrado_cierres["Supervisor"].astype(str).str.strip()
                     df_mañana_join["Supervisor"] = df_mañana_join["Supervisor"].astype(str).str.strip()
+                    if "Sucursal" in df_mañana_join.columns and "Sucursal" in df_filtrado_cierres.columns:
+                        df_filtrado_cierres["Sucursal"] = df_filtrado_cierres["Sucursal"].astype(str).str.strip()
+                        df_mañana_join["Sucursal"] = df_mañana_join["Sucursal"].astype(str).str.strip()
+                        merge_cols = ["Fecha_Cierre", "Supervisor", "Sucursal"]
+                    else:
+                        merge_cols = ["Fecha_Cierre", "Supervisor"]
                     
                     # Fusionamos eliminando duplicados preventivos en la matriz matutina
-                    df_mañana_join = df_mañana_join.drop_duplicates(subset=["Fecha_Cierre", "Supervisor"])
-                    df_filtrado_cierres = df_filtrado_cierres.merge(df_mañana_join, on=["Fecha_Cierre", "Supervisor"], how="left")
+                    df_mañana_join = df_mañana_join.drop_duplicates(subset=merge_cols)
+                    df_filtrado_cierres = df_filtrado_cierres.merge(df_mañana_join, on=merge_cols, how="left")
                 
                 # Control por si no hay match matutino
                 if "Asesor" not in df_filtrado_cierres.columns: df_filtrado_cierres["Asesor"] = "No especificado"
@@ -323,13 +331,16 @@ def show_resultados():
             suc_selec = st.session_state["sucursal_usuario"]
             region_nombre = st.session_state["region_usuario"]
             supervisor_nombre = st.session_state["usuario_actual"]
-            empresa_actual = obtener_empresa_sucursal(nombre_sucursal=suc_selec) if suc_selec else st.session_state.get("empresa_usuario", "Chargon")
+            id_sucursal_actual = int(st.session_state.get("id_sucursal_actual", 0) or 0)
+            empresa_actual = obtener_empresa_sucursal(id_sucursal=id_sucursal_actual, nombre_sucursal=suc_selec) if (id_sucursal_actual or suc_selec) else st.session_state.get("empresa_usuario", "Chargon")
             tiene_concursos = empresa_tiene_concursos(empresa_actual)
             sku_campos_empresa = obtener_sku_campos_empresa(empresa_actual)
+
+            st.info(f"🌍 **Región:** {region_nombre} | 📍 **Sucursal:** {suc_selec} | 🏢 **Empresa:** {empresa_actual} | 👤 **Supervisor:** {supervisor_nombre}")
             
-            fecha_cierre = st.date_input("Seleccione la fecha del día que está evaluando:", value=datetime.now().date(), key="fecha_cierre_val")
+            fecha_cierre = st.date_input("Seleccione la fecha del día que está evaluando:", value=datetime.now().date(), key=f"fecha_cierre_val_{id_sucursal_actual}")
             
-            sufijo_tarde = str(fecha_cierre)
+            sufijo_tarde = f"{fecha_cierre}_{id_sucursal_actual}"
             
             meta_cajas, meta_kilos, meta_cobranza = 0, 0.0, 0.0
             clts_ruta, clts_captar = 0, 0
@@ -340,7 +351,11 @@ def show_resultados():
             plan_audito_queso = False
             
             if not df_historico_plan.empty:
-                match_plan = df_historico_plan[(df_historico_plan["Supervisor"] == supervisor_nombre) & (df_historico_plan["Fecha"].astype(str) == str(fecha_cierre))]
+                match_plan = df_historico_plan[
+                    (df_historico_plan["Supervisor"] == supervisor_nombre)
+                    & (df_historico_plan["Fecha"].astype(str) == str(fecha_cierre))
+                    & (df_historico_plan["Sucursal"].astype(str).str.strip() == str(suc_selec).strip())
+                ]
                 if not match_plan.empty:
                     plan_encontrado = True
                     row_plan = match_plan.iloc[0]
@@ -372,7 +387,8 @@ def show_resultados():
                 if not df_historico_cierres.empty:
                     cierre_existente = df_historico_cierres[
                         (df_historico_cierres["Supervisor"] == supervisor_nombre) & 
-                        (df_historico_cierres["Fecha_Cierre"].astype(str) == str(fecha_cierre))
+                        (df_historico_cierres["Fecha_Cierre"].astype(str) == str(fecha_cierre)) &
+                        (df_historico_cierres["Sucursal"].astype(str).str.strip() == str(suc_selec).strip())
                     ]
                     if not cierre_existente.empty:
                         modo_edicion_cierre = True
@@ -540,7 +556,11 @@ def show_resultados():
                         }
                         
                         if modo_edicion_cierre:
-                            df_historico_cierres = df_historico_cierres[~((df_historico_cierres["Supervisor"] == supervisor_nombre) & (df_historico_cierres["Fecha_Cierre"].astype(str) == str(fecha_cierre)))]
+                            df_historico_cierres = df_historico_cierres[~(
+                                (df_historico_cierres["Supervisor"] == supervisor_nombre)
+                                & (df_historico_cierres["Fecha_Cierre"].astype(str) == str(fecha_cierre))
+                                & (df_historico_cierres["Sucursal"].astype(str).str.strip() == str(suc_selec).strip())
+                            )]
                         
                         df_final_cierre = pd.concat([df_historico_cierres, pd.DataFrame([registro_tarde])], ignore_index=True)
                         

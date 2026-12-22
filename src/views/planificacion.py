@@ -13,14 +13,16 @@ from src.database.empresa import (
 
 # ---- Helper functions for keeping closures in sync ----
 
-def has_linked_cierre(fecha_str: str, supervisor: str) -> bool:
-    """Check if a cierre (result) already exists for the given date and supervisor.
+def has_linked_cierre(fecha_str: str, supervisor: str, sucursal: str = None) -> bool:
+    """Check if a cierre (result) already exists for the given date, supervisor, and optional branch.
     If a cierre exists, the planning entry must not be edited.
     """
     df_cierres = cargar_tabla_cached("Resultados_Tarde")
     if df_cierres.empty:
         return False
     filtro = (df_cierres["Fecha_Cierre"].astype(str).str.strip() == fecha_str) & (df_cierres["Supervisor"] == supervisor)
+    if sucursal and "Sucursal" in df_cierres.columns:
+        filtro = filtro & (df_cierres["Sucursal"].astype(str).str.strip() == str(sucursal).strip())
     return not df_cierres[filtro].empty
 
 # ---- Helper functions for keeping closures in sync ----
@@ -269,23 +271,41 @@ def show_planificacion():
             region_nombre = st.session_state["region_usuario"]
             supervisor_nombre = st.session_state["usuario_actual"]
             id_supervisor_activo = st.session_state["id_usuario_actual"]
-            empresa_actual = obtener_empresa_sucursal(nombre_sucursal=suc_selec) if suc_selec else st.session_state.get("empresa_usuario", "Chargon")
+            id_sucursal_actual = int(st.session_state.get("id_sucursal_actual", 0) or 0)
+            empresa_actual = obtener_empresa_sucursal(id_sucursal=id_sucursal_actual, nombre_sucursal=suc_selec) if (id_sucursal_actual or suc_selec) else st.session_state.get("empresa_usuario", "Chargon")
             tiene_concursos = empresa_tiene_concursos(empresa_actual)
+
+            def _asesores_sucursal_activa():
+                if tb_asesores.empty:
+                    return []
+                df_ase = tb_asesores[tb_asesores["ID_Usuario"].astype(str) == str(id_supervisor_activo)].copy()
+                if df_ase.empty:
+                    return []
+                if id_sucursal_actual and "ID_Sucursal" in df_ase.columns:
+                    from comercial.models import UserProfile
+                    prof_sup = UserProfile.objects.filter(id_usuario=id_supervisor_activo).first()
+                    es_ppal = prof_sup is not None and int(prof_sup.id_sucursal or 0) == id_sucursal_actual
+                    col_suc_str = df_ase["ID_Sucursal"].fillna("").astype(str).str.replace(".0", "", regex=False).str.strip()
+                    if es_ppal:
+                        df_ase = df_ase[col_suc_str.isin([str(id_sucursal_actual), "", "0", "None", "nan"])]
+                    else:
+                        df_ase = df_ase[col_suc_str == str(id_sucursal_actual)]
+                return df_ase["Nombre_Asesor"].tolist()
             
             if "msg_exito_crear" in st.session_state:
                 st.success(st.session_state["msg_exito_crear"])
                 del st.session_state["msg_exito_crear"]
                 
-            st.info(f"🌍 **Región:** {region_nombre} | 📍 **Sucursal:** {suc_selec} | 👤 **Equipo:** {supervisor_nombre}")
+            st.info(f"🌍 **Región:** {region_nombre} | 📍 **Sucursal:** {suc_selec} | 🏢 **Empresa:** {empresa_actual} | 👤 **Equipo:** {supervisor_nombre}")
 
             pestaña_crear, pestaña_editar = st.tabs(["🆕 Nueva Planificación", "✏️ Modificar Planificación"])
 
             # PESTAÑA 1: NUEVA PLANIFICACIÓN
             with pestaña_crear:
                 st.subheader("Cargar Nueva Planificación Diaria")
-                fecha_planificada_nueva = st.date_input("Fecha de la Jornada a Planificar:", value=datetime.now().date(), key="fecha_nueva_plan")
+                fecha_planificada_nueva = st.date_input("Fecha de la Jornada a Planificar:", value=datetime.now().date(), key=f"fecha_nueva_plan_{id_sucursal_actual}")
                 
-                sufijo_p = str(fecha_planificada_nueva)
+                sufijo_p = f"{fecha_planificada_nueva}_{id_sucursal_actual}"
                 
                 st.markdown("### 🏃 Modalidad de Trabajo")
                 options_jornada = ["Acompañamiento en Calle", "Auditoria de Ruta", "Gestion Administrativa", "Otros"]
@@ -302,7 +322,7 @@ def show_planificacion():
                     with col_a1:
                         acompañamiento_n = st.radio("¿Harás acompañamiento directo a un asesor?", ["No", "Sí"], key=f"acomp_n_{sufijo_p}")
                         if acompañamiento_n == "Sí":
-                            asesores_filtrados = tb_asesores[tb_asesores["ID_Usuario"].astype(str) == str(id_supervisor_activo)]["Nombre_Asesor"].tolist()
+                            asesores_filtrados = _asesores_sucursal_activa()
                             if asesores_filtrados: 
                                 asesor_seleccionado_n = st.selectbox("Selecciona el Asesor:", asesores_filtrados, key=f"ase_n_{sufijo_p}")
                             else:
@@ -374,12 +394,16 @@ def show_planificacion():
                     fecha_str = str(fecha_planificada_nueva)
                     existe_duplicado = False
                     if not df_historico_plan.empty:
-                        coordinencias = df_historico_plan[(df_historico_plan["Supervisor"] == supervisor_nombre) & (df_historico_plan["Fecha"].astype(str) == fecha_str)]
+                        coordinencias = df_historico_plan[
+                            (df_historico_plan["Supervisor"] == supervisor_nombre)
+                            & (df_historico_plan["Fecha"].astype(str) == fecha_str)
+                            & (df_historico_plan["Sucursal"].astype(str).str.strip() == str(suc_selec).strip())
+                        ]
                         if not coordinencias.empty: 
                             existe_duplicado = True
                     
                     if existe_duplicado:
-                        st.error(f"❌ Error: Ya cargaste una planificación para la fecha ({fecha_str}).")
+                        st.error(f"❌ Error: Ya cargaste una planificación para la fecha ({fecha_str}) en {suc_selec}.")
                     else:
                         str_enfoques = ",".join(enfoques_seleccionados_n) if 'enfoques_seleccionados_n' in locals() else ""
                         
@@ -404,19 +428,22 @@ def show_planificacion():
                 # PESTAÑA 2: MODIFICAR PLANIFICACIÓN
             with pestaña_editar:
                 st.subheader("Panel de Modificación de Datos")
-                planes_usuario = df_historico_plan[df_historico_plan["Supervisor"] == supervisor_nombre] if not df_historico_plan.empty else pd.DataFrame()
+                planes_usuario = df_historico_plan[
+                    (df_historico_plan["Supervisor"] == supervisor_nombre)
+                    & (df_historico_plan["Sucursal"].astype(str).str.strip() == str(suc_selec).strip())
+                ] if not df_historico_plan.empty else pd.DataFrame()
 
                 if planes_usuario.empty:
                     st.info("Aún no tienes planificaciones registradas para modificar.")
                 else:
                         fechas_disponibles = sorted(planes_usuario["Fecha"].dropna().unique(), reverse=True)
-                        fecha_a_corregir = st.selectbox("Seleccione la fecha de la planificación:", ["-- Seleccionar Fecha --"] + list(fechas_disponibles), key="sb_fecha_edit")
+                        fecha_a_corregir = st.selectbox("Seleccione la fecha de la planificación:", ["-- Seleccionar Fecha --"] + list(fechas_disponibles), key=f"sb_fecha_edit_{id_sucursal_actual}")
                         
                         if fecha_a_corregir != "-- Seleccionar Fecha --":
                             datos_originales = planes_usuario[planes_usuario["Fecha"] == fecha_a_corregir].iloc[0].to_dict()
                             st.warning(f"⚠️ Editando fecha: {fecha_a_corregir}")
                             
-                            sufijo = str(fecha_a_corregir)
+                            sufijo = f"{fecha_a_corregir}_{id_sucursal_actual}"
                             
                             acompañado_e = datos_originales.get("Acompañamiento", "No")
                             enfoques_seleccionados_e = []
@@ -455,7 +482,7 @@ def show_planificacion():
                                         key=f"acomp_e_{sufijo}"
                                     )
                                     if acompañado_e == "Sí":
-                                        asesores_filtrados = tb_asesores[tb_asesores["ID_Usuario"].astype(str) == str(id_supervisor_activo)]["Nombre_Asesor"].tolist()
+                                        asesores_filtrados = _asesores_sucursal_activa()
                                         if asesores_filtrados: 
                                             asesor_seleccionado_e = st.selectbox("Selecciona Asesor:", asesores_filtrados, index=asesores_filtrados.index(asesor_seleccionado_e) if asesor_seleccionado_e in asesores_filtrados else 0, key=f"ase_e_{sufijo}")
                                     else:
@@ -529,7 +556,7 @@ def show_planificacion():
                             
                             if st.button("🔄 Sobrescribir y Actualizar Planificación", use_container_width=True, key=f"btn_actualizar_existe_{sufijo}"):
                                  # Validar que no exista un cierre asociado antes de permitir la edición
-                                 if has_linked_cierre(str(fecha_a_corregir), supervisor_nombre):
+                                 if has_linked_cierre(str(fecha_a_corregir), supervisor_nombre, suc_selec):
                                      st.error("⚠️ No es posible editar la planificación porque ya está asociado un cierre de resultados.")
                                      st.stop()
                                  str_enfoques_e = ",".join(enfoques_seleccionados_e) if 'enfoques_seleccionados_e' in locals() else ""
@@ -548,7 +575,11 @@ def show_planificacion():
                                      # Sincronización de cierre omitida en la edición de planificación
                                      
                                      # Filtramos y preparamos el nuevo DataFrame
-                                     df_historico_plan = df_historico_plan[~((df_historico_plan["Supervisor"] == supervisor_nombre) & (df_historico_plan["Fecha"].astype(str) == str(fecha_a_corregir)))]
+                                     df_historico_plan = df_historico_plan[~(
+                                         (df_historico_plan["Supervisor"] == supervisor_nombre)
+                                         & (df_historico_plan["Fecha"].astype(str) == str(fecha_a_corregir))
+                                         & (df_historico_plan["Sucursal"].astype(str).str.strip() == str(suc_selec).strip())
+                                     )]
                                      df_final_actualizado = pd.concat([df_historico_plan, pd.DataFrame([nuevo_registro])], ignore_index=True)
                                      
                                      # Subida limpia a Django / Excel asegurando que termine antes del rerun

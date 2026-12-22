@@ -45,7 +45,7 @@ COLUMN_MAPPING = {
     "T_Rol": {'id_rol': 'ID_Rol', 'nombre_rol': 'Nombre_Rol'},
     "T_Sucursales": {'id_sucursal': 'ID_Sucursal', 'nombre_sucursal': 'Nombre_Sucursal', 'id_region': 'ID_Region', 'empresa': 'Empresa'},
     "T_Usuarios": {'id_usuario': 'ID_Usuario', 'nombre': 'Nombre', 'id_rol': 'ID_Rol', 'id_region': 'ID_Region', 'id_sucursal': 'ID_Sucursal'},
-    "T_Asesores": {'id_asesor': 'ID_Asesor', 'nombre_asesor': 'Nombre_Asesor', 'id_usuario': 'ID_Usuario', 'maestra': 'Maestra', 'maestra_rebanadoras': 'Maestra_Rebanadoras'},
+    "T_Asesores": {'id_asesor': 'ID_Asesor', 'nombre_asesor': 'Nombre_Asesor', 'id_usuario': 'ID_Usuario', 'id_sucursal': 'ID_Sucursal', 'maestra': 'Maestra', 'maestra_rebanadoras': 'Maestra_Rebanadoras'},
     "T_Categorias": {'id_categoria': 'ID_Categoria', 'nombre_categoria': 'Nombre_Categoria', 'id_region': 'ID_Region', 'empresa': 'Empresa', 'obj_activacion': 'Obj_Activacion', 'tipo_obj_activacion': 'Tipo_Obj_Activacion', 'obj_volumen': 'Obj_Volumen', 'obj_profundidad': 'Obj_Profundidad', 'mes': 'Mes', 'tipo_medida': 'Tipo Medida'},
     "T_Asesor_Categorias": {'id_asesor': 'ID_Asesor', 'id_categoria': 'ID_Categoria', 'obj_volumen': 'Obj_Volumen'},
     "T_Registro_Diario": {'fecha': 'Fecha', 'id_asesor': 'ID_Asesor', 'id_categoria': 'ID_Categoria', 'act_dia': 'Act_Dia', 'vol_dia': 'Vol_Dia', 'prof_dia': 'Prof_Dia'}
@@ -65,12 +65,13 @@ def cargar_tabla_cached(sheet_name):
                     'ID_Rol': profile.id_rol,
                     'ID_Region': profile.id_region,
                     'ID_Sucursal': profile.id_sucursal,
+                    'Sucursales_Extra': profile.sucursales_extra or "",
                     'User': profile.user.username if profile.user else "",
                     'Clave': '********' if profile.user else ""
                 })
             df = pd.DataFrame(data)
             if df.empty:
-                df = pd.DataFrame(columns=['ID_Usuario', 'Nombre', 'ID_Rol', 'ID_Region', 'ID_Sucursal', 'User', 'Clave'])
+                df = pd.DataFrame(columns=['ID_Usuario', 'Nombre', 'ID_Rol', 'ID_Region', 'ID_Sucursal', 'Sucursales_Extra', 'User', 'Clave'])
             return df
 
         qs = model.objects.all().values()
@@ -114,6 +115,8 @@ def actualizar_tabla_excel(df, sheet_name, rerun=True):
                         profile.id_rol = id_rol
                         profile.id_region = id_region
                         profile.id_sucursal = id_sucursal
+                        if 'Sucursales_Extra' in row:
+                            profile.sucursales_extra = str(row['Sucursales_Extra']).strip()
                         profile.save()
                         
                         user = profile.user
@@ -131,7 +134,8 @@ def actualizar_tabla_excel(df, sheet_name, rerun=True):
                             nombre=nombre,
                             id_rol=id_rol,
                             id_region=id_region,
-                            id_sucursal=id_sucursal
+                            id_sucursal=id_sucursal,
+                            sucursales_extra=str(row['Sucursales_Extra']).strip() if 'Sucursales_Extra' in row else "",
                         )
                 
                 profiles_to_delete = model.objects.exclude(id_usuario__in=existing_user_ids)
@@ -180,6 +184,7 @@ def actualizar_tabla_excel(df, sheet_name, rerun=True):
                 else:
                     # Búsqueda tolerante: intenta minúscula (Django) o Mayúscula (Vista)
                     supervisor_val = rec.get('supervisor') or rec.get('Supervisor')
+                    sucursal_val = rec.get('sucursal') or rec.get('Sucursal')
                     
                     if model.__name__ == 'ResultadosTarde':
                         date_field_name = 'fecha_cierre'
@@ -199,6 +204,10 @@ def actualizar_tabla_excel(df, sheet_name, rerun=True):
                         rec.pop('Fecha_Cierre', None)
                         
                         lookup_kwargs = {date_field_name: date_val, 'supervisor': supervisor_val}
+                        if sucursal_val:
+                            rec['sucursal'] = sucursal_val
+                            rec.pop('Sucursal', None)
+                            lookup_kwargs['sucursal'] = sucursal_val
                         model.objects.update_or_create(defaults=rec, **lookup_kwargs)
                     else:
                         # Fallback de seguridad si no se hallan campos clave estructurados

@@ -11,9 +11,13 @@ def show_historial():
     # 1. Mapeo de rol, región y supervisores
     from comercial.models import UserProfile
     from src.database.empresa import (
+        EMPRESAS_SUCURSAL,
+        filtrar_asesores_por_sucursal,
         filtrar_categorias_por_empresa,
-        mapa_id_sucursal_a_empresa,
+        obtener_empresa_asesor,
+        obtener_empresa_sucursal,
         obtener_empresa_usuario,
+        obtener_empresas_usuario,
     )
     rol_actual = str(st.session_state.get("rol_actual", "")).lower().strip()
     id_usuario_actual = st.session_state.get("id_usuario_actual", None)
@@ -38,21 +42,27 @@ def show_historial():
             asesores_qs = Asesor.objects.filter(id_usuario__in=ids_sups)
     else:  # Supervisor
         sups_qs = UserProfile.objects.none()
-        asesores_qs = Asesor.objects.filter(id_usuario=id_usuario_actual)
+        asesores_qs = filtrar_asesores_por_sucursal(
+            Asesor.objects.filter(id_usuario=id_usuario_actual),
+            id_usuario_actual,
+            st.session_state.get("id_sucursal_actual", 0),
+        )
 
     # Renderizar filtros en columnas
     # Si es Admin o Coordinador, mostramos filtro de empresa y supervisor arriba
     empresa_filtro_hist = "Todas"
     if rol_actual in ["admin", "1", "coordinador", "2"]:
-        mapa_suc_emp = mapa_id_sucursal_a_empresa()
         sups_lista = list(sups_qs)
-        empresas_disp = ["Todas"] + sorted({mapa_suc_emp.get(int(s.id_sucursal), "Chargon") for s in sups_lista})
+        empresas_set = set()
+        for s in sups_lista:
+            empresas_set.update(obtener_empresas_usuario(s.id_usuario))
+        empresas_disp = ["Todas"] + sorted(empresas_set)
 
         col_emp, col_sup, col_agrupar_sub, col_periodo_sel = st.columns(4)
         with col_emp:
             empresa_filtro_hist = st.selectbox("Filtrar por Empresa:", empresas_disp, key="sb_emp_hist")
         if empresa_filtro_hist != "Todas":
-            ids_sups_emp = [s.id_usuario for s in sups_lista if mapa_suc_emp.get(int(s.id_sucursal), "Chargon") == empresa_filtro_hist]
+            ids_sups_emp = [s.id_usuario for s in sups_lista if empresa_filtro_hist in obtener_empresas_usuario(s.id_usuario)]
             sups_qs = sups_qs.filter(id_usuario__in=ids_sups_emp)
             asesores_qs = asesores_qs.filter(id_usuario__in=ids_sups_emp)
 
@@ -63,6 +73,10 @@ def show_historial():
             if sup_sel != "Todos":
                 id_sup_filtro = int(sup_sel.split(" - ")[0].strip())
                 asesores_qs = asesores_qs.filter(id_usuario=id_sup_filtro)
+
+        if empresa_filtro_hist != "Todas" and asesores_qs.exists():
+            ids_ase_emp = [a.id_asesor for a in asesores_qs if obtener_empresa_asesor(a) == empresa_filtro_hist]
+            asesores_qs = asesores_qs.filter(id_asesor__in=ids_ase_emp)
         with col_agrupar_sub:
             opcion_agrupar = st.selectbox("Ver acumulado por:", ["Día", "Semana", "Mes"])
     else:
@@ -78,7 +92,14 @@ def show_historial():
     asesores_dict = {a.id_asesor: a.nombre_asesor for a in asesores_qs}
     cats_qs = Categoria.objects.all()
     if rol_actual not in ["admin", "1", "coordinador", "2"]:
-        empresa_sup = obtener_empresa_usuario(id_usuario_actual)
+        emp_sesion_h = str(st.session_state.get("empresa_usuario", "")).strip()
+        id_suc_h = st.session_state.get("id_sucursal_actual", 0)
+        if emp_sesion_h in EMPRESAS_SUCURSAL:
+            empresa_sup = emp_sesion_h
+        elif id_suc_h:
+            empresa_sup = obtener_empresa_sucursal(id_sucursal=id_suc_h)
+        else:
+            empresa_sup = obtener_empresa_usuario(id_usuario_actual)
         cats_qs = filtrar_categorias_por_empresa(cats_qs, empresa_sup)
     elif empresa_filtro_hist != "Todas":
         cats_qs = filtrar_categorias_por_empresa(cats_qs, empresa_filtro_hist)

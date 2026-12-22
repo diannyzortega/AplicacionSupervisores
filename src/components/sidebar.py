@@ -59,9 +59,48 @@ def render_sidebar():
         
     st.sidebar.write(f"👤 **Usuario:** {nombre_usuario}")
     st.sidebar.write(f"💼 **Rol:** {rol_formateado}")
-    empresa_usuario = str(st.session_state.get("empresa_usuario", "")).strip()
-    if rol_raw in ["3", "supervisor"] and empresa_usuario and empresa_usuario.lower() != "todas":
-        st.sidebar.write(f"🏢 **Empresa:** {empresa_usuario}")
+    if rol_raw in ["3", "supervisor"]:
+        from src.database.empresa import obtener_sucursales_usuario
+
+        sucs_user = obtener_sucursales_usuario(id_user)
+        st.session_state["sucursales_asignadas"] = sucs_user
+        if len(sucs_user) > 1:
+            id_actual = st.session_state.get("id_sucursal_actual", 0)
+            opciones_labels = [f"{s['nombre_sucursal']} ({s['empresa']})" for s in sucs_user]
+            idx_def = 0
+            for i, s in enumerate(sucs_user):
+                if int(s["id_sucursal"]) == int(id_actual or 0):
+                    idx_def = i
+                    break
+            sel_label = st.sidebar.selectbox(
+                "🏢 Sucursal Activa:",
+                options=opciones_labels,
+                index=idx_def,
+                key="sb_sucursal_activa_sidebar",
+            )
+            suc_sel_obj = sucs_user[opciones_labels.index(sel_label)]
+            if (
+                int(st.session_state.get("id_sucursal_actual", 0) or 0) != int(suc_sel_obj["id_sucursal"])
+                or st.session_state.get("sucursal_usuario", "") != suc_sel_obj["nombre_sucursal"]
+            ):
+                st.session_state["id_sucursal_actual"] = suc_sel_obj["id_sucursal"]
+                st.session_state["sucursal_usuario"] = suc_sel_obj["nombre_sucursal"]
+                st.session_state["empresa_usuario"] = suc_sel_obj["empresa"]
+                if suc_sel_obj["nombre_region"]:
+                    st.session_state["region_usuario"] = suc_sel_obj["nombre_region"]
+                st.rerun()
+        elif len(sucs_user) == 1:
+            suc_0 = sucs_user[0]
+            st.session_state["id_sucursal_actual"] = suc_0["id_sucursal"]
+            st.session_state["sucursal_usuario"] = suc_0["nombre_sucursal"]
+            st.session_state["empresa_usuario"] = suc_0["empresa"]
+            if suc_0["nombre_region"]:
+                st.session_state["region_usuario"] = suc_0["nombre_region"]
+            st.sidebar.write(f"🏢 **Empresa:** {suc_0['empresa']}")
+        else:
+            empresa_usuario = str(st.session_state.get("empresa_usuario", "")).strip()
+            if empresa_usuario and empresa_usuario.lower() != "todas":
+                st.sidebar.write(f"🏢 **Empresa:** {empresa_usuario}")
     
     # --- 3. BOTÓN PARA SUBIR FOTO DE PERFIL (Formulario aislado) ---
     with st.sidebar.expander("📸 Cambiar foto de perfil"):

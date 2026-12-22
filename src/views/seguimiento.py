@@ -6,9 +6,11 @@ def show_seguimiento():
     from comercial.models import Asesor, Categoria, AsesorCategoria, UserProfile, SeguimientoDiario, RegistroDiario
     from src.database.empresa import (
         empresa_tiene_rebanadoras,
+        filtrar_asesores_por_sucursal,
         filtrar_categorias_por_empresa,
-        mapa_id_sucursal_a_empresa,
-        obtener_empresa_usuario,
+        obtener_empresa_asesor,
+        obtener_empresas_usuario,
+        obtener_region_asesor,
     )
 
     st.title("📈 Seguimiento Asesores")
@@ -50,15 +52,17 @@ def show_seguimiento():
         if not sups.exists():
             sups = UserProfile.objects.all()
 
-        mapa_suc_emp = mapa_id_sucursal_a_empresa()
         sups_lista = list(sups)
-        empresas_disp = ["Todas"] + sorted({mapa_suc_emp.get(int(s.id_sucursal), "Chargon") for s in sups_lista})
+        empresas_set = set()
+        for s in sups_lista:
+            empresas_set.update(obtener_empresas_usuario(s.id_usuario))
+        empresas_disp = ["Todas"] + sorted(empresas_set)
 
         col_emp, col_sup, col_asesor, col_mes, col_ano = st.columns(5)
         with col_emp:
             emp_filtro_seg = st.selectbox("Filtrar por Empresa:", empresas_disp, key="sb_emp_seg")
         if emp_filtro_seg != "Todas":
-            ids_sups_emp = [s.id_usuario for s in sups_lista if mapa_suc_emp.get(int(s.id_sucursal), "Chargon") == emp_filtro_seg]
+            ids_sups_emp = [s.id_usuario for s in sups_lista if emp_filtro_seg in obtener_empresas_usuario(s.id_usuario)]
             sups = sups.filter(id_usuario__in=ids_sups_emp)
 
         lista_sups = [f"{s.id_usuario} - {s.nombre}" for s in sups]
@@ -77,11 +81,18 @@ def show_seguimiento():
         if not id_usuario_actual:
             st.error("No se encontró sesión de usuario activa.")
             return
+        emp_filtro_seg = "Todas"
         supervisor_seleccionado = id_usuario_actual
         col_asesor, col_mes, col_ano = st.columns(3)
 
     # Obtener los asesores del supervisor seleccionado o de todos los permitidos
-    if supervisor_seleccionado == "Todos":
+    if rol_actual not in ["admin", "1", "coordinador", "2"]:
+        asesores_qs = filtrar_asesores_por_sucursal(
+            Asesor.objects.filter(id_usuario=id_usuario_actual),
+            id_usuario_actual,
+            st.session_state.get("id_sucursal_actual", 0),
+        )
+    elif supervisor_seleccionado == "Todos":
         if rol_actual in ["coordinador", "2"]:
             ids_sups = sups.values_list('id_usuario', flat=True)
             asesores_qs = Asesor.objects.filter(id_usuario__in=ids_sups)
@@ -89,6 +100,10 @@ def show_seguimiento():
             asesores_qs = Asesor.objects.all()
     else:
         asesores_qs = Asesor.objects.filter(id_usuario=supervisor_seleccionado)
+
+    if emp_filtro_seg != "Todas" and asesores_qs.exists():
+        ids_ase_emp = [a.id_asesor for a in asesores_qs if obtener_empresa_asesor(a) == emp_filtro_seg]
+        asesores_qs = asesores_qs.filter(id_asesor__in=ids_ase_emp)
     
     if not asesores_qs.exists():
         st.info("No se encontraron asesores vinculados para el supervisor seleccionado.")
@@ -128,10 +143,9 @@ def show_seguimiento():
     st.info(f"📋 **Ruta:** {id_asesor_fn} | **Asesor:** {asesor_obj.nombre_asesor} | **Universo Maestra:** {int(clientes_maestra)} clientes")
 
     from django.db.models import Q
-    empresa_asesor = obtener_empresa_usuario(asesor_obj.id_usuario)
+    empresa_asesor = obtener_empresa_asesor(asesor_obj)
     tiene_rebanadoras = empresa_tiene_rebanadoras(empresa_asesor)
-    prof_asesor_sup = UserProfile.objects.filter(id_usuario=asesor_obj.id_usuario).first()
-    id_region_asesor = int(prof_asesor_sup.id_region) if prof_asesor_sup else 0
+    id_region_asesor = obtener_region_asesor(asesor_obj)
 
     mes_actual_nombre = meses_es[hoy.month]
     if mes_nombre.strip().lower() == mes_actual_nombre.lower():

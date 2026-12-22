@@ -145,3 +145,125 @@ def mapear_empresa_en_df(df: pd.DataFrame, df_sucursales=None, col_sucursal: str
     else:
         df_out["Empresa"] = "Chargon"
     return df_out
+
+
+def parsear_ids_sucursales(valor) -> list:
+    if valor is None:
+        return []
+    txt = str(valor).strip()
+    if txt.lower() in ("", "none", "nan"):
+        return []
+    ids = []
+    for parte in txt.split(","):
+        p = parte.strip()
+        if not p:
+            continue
+        try:
+            n = int(float(p))
+            if n > 0 and n not in ids:
+                ids.append(n)
+        except (TypeError, ValueError):
+            continue
+    return ids
+
+
+def obtener_sucursales_usuario(id_usuario) -> list:
+    from comercial.models import Region, Sucursal, UserProfile
+
+    if id_usuario in (None, "", 0, "0"):
+        return []
+    try:
+        profile = UserProfile.objects.filter(id_usuario=int(float(id_usuario))).first()
+    except (TypeError, ValueError):
+        return []
+    if profile is None:
+        return []
+
+    ids = []
+    if profile.id_sucursal and int(profile.id_sucursal) > 0:
+        ids.append(int(profile.id_sucursal))
+    for extra_id in parsear_ids_sucursales(getattr(profile, "sucursales_extra", "")):
+        if extra_id not in ids:
+            ids.append(extra_id)
+    if not ids:
+        return []
+
+    reg_map = {int(r.id_region): r.nombre_region for r in Region.objects.all()}
+    suc_map = {int(s.id_sucursal): s for s in Sucursal.objects.filter(id_sucursal__in=ids)}
+
+    resultado = []
+    for sid in ids:
+        suc = suc_map.get(sid)
+        if suc is not None:
+            id_reg = int(suc.id_region) if suc.id_region is not None else 0
+            resultado.append({
+                "id_sucursal": int(suc.id_sucursal),
+                "nombre_sucursal": suc.nombre_sucursal,
+                "id_region": id_reg,
+                "nombre_region": reg_map.get(id_reg, ""),
+                "empresa": normalizar_empresa(suc.empresa, suc.nombre_sucursal),
+            })
+    return resultado
+
+
+def obtener_empresas_usuario(id_usuario) -> set:
+    sucs = obtener_sucursales_usuario(id_usuario)
+    if not sucs:
+        return {"Chargon"}
+    return {s["empresa"] for s in sucs}
+
+
+def obtener_empresa_asesor(asesor_obj) -> str:
+    if asesor_obj is None:
+        return "Chargon"
+    id_suc = getattr(asesor_obj, "id_sucursal", None)
+    if id_suc not in (None, "", 0, "0"):
+        return obtener_empresa_sucursal(id_sucursal=id_suc)
+    return obtener_empresa_usuario(getattr(asesor_obj, "id_usuario", None))
+
+
+def obtener_region_asesor(asesor_obj) -> int:
+    from comercial.models import Sucursal, UserProfile
+
+    if asesor_obj is None:
+        return 0
+    id_suc = getattr(asesor_obj, "id_sucursal", None)
+    if id_suc not in (None, "", 0, "0"):
+        try:
+            suc = Sucursal.objects.filter(id_sucursal=int(float(id_suc))).first()
+            if suc is not None:
+                return int(suc.id_region or 0)
+        except (TypeError, ValueError):
+            pass
+    id_u = getattr(asesor_obj, "id_usuario", None)
+    if id_u not in (None, "", 0, "0"):
+        try:
+            prof = UserProfile.objects.filter(id_usuario=int(float(id_u))).first()
+            if prof is not None:
+                return int(prof.id_region or 0)
+        except (TypeError, ValueError):
+            pass
+    return 0
+
+
+def filtrar_asesores_por_sucursal(qs, id_usuario, id_sucursal_actual):
+    from comercial.models import UserProfile
+
+    if id_sucursal_actual in (None, "", 0, "0"):
+        return qs
+    try:
+        id_suc_int = int(float(id_sucursal_actual))
+    except (TypeError, ValueError):
+        return qs
+
+    prof = None
+    if id_usuario not in (None, "", 0, "0"):
+        try:
+            prof = UserProfile.objects.filter(id_usuario=int(float(id_usuario))).first()
+        except (TypeError, ValueError):
+            prof = None
+
+    es_principal = prof is not None and int(prof.id_sucursal or 0) == id_suc_int
+    if es_principal:
+        return qs.filter(Q(id_sucursal=id_suc_int) | Q(id_sucursal__isnull=True) | Q(id_sucursal=0))
+    return qs.filter(id_sucursal=id_suc_int)

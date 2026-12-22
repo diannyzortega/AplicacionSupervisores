@@ -6,7 +6,7 @@ from .models import UserProfile, Region, Rol, Sucursal, Asesor, Categoria, Aseso
 
 @admin.register(UserProfile)
 class UserProfileAdmin(admin.ModelAdmin):
-    list_display = ('nombre', 'user', 'id_rol', 'id_region', 'id_sucursal')
+    list_display = ('nombre', 'user', 'id_rol', 'id_region', 'id_sucursal', 'sucursales_extra')
     search_fields = ('nombre', 'user__username')
 
 @admin.register(Region)
@@ -27,7 +27,8 @@ class SucursalAdmin(admin.ModelAdmin):
 
 @admin.register(Asesor)
 class AsesorAdmin(admin.ModelAdmin):
-    list_display = ('id_asesor', 'nombre_asesor', 'id_usuario', 'maestra', 'maestra_rebanadoras')
+    list_display = ('id_asesor', 'nombre_asesor', 'id_usuario', 'id_sucursal', 'maestra', 'maestra_rebanadoras')
+    list_filter = ('id_sucursal',)
     search_fields = ('nombre_asesor',)
 
 @admin.register(Categoria)
